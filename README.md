@@ -336,7 +336,7 @@ Po opravljeni nalogi:
 
 ```bash
 git status
-git add <spremenjene-datoteke>
+git add .
 git commit -m "Implement customer product catalog"
 git push
 ```
@@ -345,18 +345,7 @@ Končane funkcionalnosti združujemo v `develop` prek pull requestov. Stabilno i
 
 Spremembe strukture skupne baze vedno predhodno uskladimo z ekipo, dokumentiramo v SQL migraciji in pred izvedbo pripravimo varnostno kopijo. Neposredno brisanje podatkov ali tabel brez dogovora ni dovoljeno.
 
-## Stanje projekta
 
-- [x] Zasnova fizičnega podatkovnega modela
-- [x] Priprava SQL-sheme in začetnih podatkov
-- [x] Vzpostavitev skupne razvojne baze
-- [ ] Potrditev uvoza vseh tabel, podatkov in omejitev na gostovani bazi
-- [ ] Konfiguracija spletnega strežnika, HTTPS in certifikatov
-- [ ] Implementacija prijave ter uporabniških funkcionalnosti
-- [ ] Implementacija kataloga, košarice in obdelave naročil
-- [ ] Integracijski in varnostni preizkusi spletne prodajalne
-- [ ] Spletna storitev in Android aplikacija
-- [ ] Končno testiranje in priprava zagovora
 
 ### Varnost in testiranje
 
