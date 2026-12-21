@@ -268,11 +268,11 @@ Skripti sta namenjeni prazni bazi. Začetni podatki ne vsebujejo uporabniških g
 Predlagani podatki za lokalno konfiguracijo (`.env` ali ustrezne okoljske spremenljivke):
 
 ```dotenv
-DB_HOST=your-hostname
+DB_HOST=ep-fitnes-j2k3sk.db.enzonic.com
 DB_PORT=3306
-DB_NAME=your-database
-DB_USER=your-username
-DB_PASSWORD=your-password
+DB_NAME=main
+DB_USER=u_orm7bg34gi
+DB_PASSWORD=FNhczaj288KieVT3GAtNyIFDd0pcKXml
 ```
 
 Vrednosti so primeri in jih je treba zamenjati z dodeljenimi podatki. PHP mora konfiguracijo prebrati prek dogovorjenega načina nalaganja okoljskih spremenljivk in se povezati s PDO; sam obstoj datoteke `.env` ne vzpostavi povezave.
@@ -336,7 +336,7 @@ Po opravljeni nalogi:
 
 ```bash
 git status
-git add <spremenjene-datoteke>
+git add .
 git commit -m "Implement customer product catalog"
 git push
 ```
@@ -345,18 +345,7 @@ Končane funkcionalnosti združujemo v `develop` prek pull requestov. Stabilno i
 
 Spremembe strukture skupne baze vedno predhodno uskladimo z ekipo, dokumentiramo v SQL migraciji in pred izvedbo pripravimo varnostno kopijo. Neposredno brisanje podatkov ali tabel brez dogovora ni dovoljeno.
 
-## Stanje projekta
 
-- [x] Zasnova fizičnega podatkovnega modela
-- [x] Priprava SQL-sheme in začetnih podatkov
-- [x] Vzpostavitev skupne razvojne baze
-- [ ] Potrditev uvoza vseh tabel, podatkov in omejitev na gostovani bazi
-- [ ] Konfiguracija spletnega strežnika, HTTPS in certifikatov
-- [ ] Implementacija prijave ter uporabniških funkcionalnosti
-- [ ] Implementacija kataloga, košarice in obdelave naročil
-- [ ] Integracijski in varnostni preizkusi spletne prodajalne
-- [ ] Spletna storitev in Android aplikacija
-- [ ] Končno testiranje in priprava zagovora
 
 ### Varnost in testiranje
 
