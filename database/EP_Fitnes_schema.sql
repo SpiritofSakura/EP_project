@@ -1,9 +1,9 @@
--- EP Fitnes | MySQL 8.0.16+
--- Lokalno: ustvarite bazo s spodnjima ukazoma, nato ju odkomentirajte
--- ali jo izberite v Workbench. Na gostovanju izberite dodeljeno bazo.
+-- EP Fitnes | MySQL 8.0.16+ | Model v2 (13 tabel)
+-- Skripta je namenjena prazni, ze izbrani bazi; ne brise podatkov.
+-- Za obstojeco bazo v1 uporabi EP_Fitnes_migration_v2.sql.
+-- Lokalno po potrebi:
 -- CREATE DATABASE ep_fitnes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 -- USE ep_fitnes;
--- Skripta je namenjena prazni, ze izbrani bazi; ne brise podatkov.
 SET NAMES utf8mb4;
 
 CREATE TABLE vloga (
@@ -25,10 +25,10 @@ CREATE TABLE uporabnik (
     priimek VARCHAR(50) NOT NULL,
     email VARCHAR(255) NOT NULL,
     geslo_hash VARCHAR(255) NOT NULL,
+    email_potrjen BOOLEAN NOT NULL DEFAULT FALSE,
     aktiven BOOLEAN NOT NULL DEFAULT TRUE,
     -- Najvec en administrator, tudi ce je deaktiviran.
-    -- UNIQUE dopusca vec NULL vrednosti za ostale vloge.
-    admin_guard TINYINT GENERATED ALWAYS AS
+    admin_guard TINYINT UNSIGNED GENERATED ALWAYS AS
         (CASE WHEN id_vloge = 1 THEN 1 ELSE NULL END) VIRTUAL,
     PRIMARY KEY (id_uporabnika),
     UNIQUE KEY uq_uporabnik_email (email),
@@ -36,7 +36,8 @@ CREATE TABLE uporabnik (
     KEY ix_uporabnik_vloga_aktiven (id_vloge, aktiven),
     CONSTRAINT fk_uporabnik_vloga FOREIGN KEY (id_vloge)
         REFERENCES vloga (id_vloge) ON UPDATE RESTRICT ON DELETE RESTRICT,
-    CONSTRAINT chk_uporabnik_aktiven CHECK (aktiven IN (0, 1))
+    CONSTRAINT chk_uporabnik_aktiven CHECK (aktiven IN (0, 1)),
+    CONSTRAINT chk_uporabnik_email_potrjen CHECK (email_potrjen IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE posta (
@@ -72,16 +73,86 @@ CREATE TABLE certifikat (
     CONSTRAINT chk_certifikat_fingerprint CHECK (fingerprint REGEXP '^[0-9a-f]{64}$')
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE potrditveni_zeton (
+    id_zetona INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    id_uporabnika INT UNSIGNED NOT NULL,
+    -- SHA-256 zgoscevalna vrednost nakljucnega potrditvenega zetona (hex).
+    zeton CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    potece_ob DATETIME NOT NULL,
+    uporabljen BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (id_zetona),
+    UNIQUE KEY uq_potrditveni_zeton (zeton),
+    KEY ix_zeton_uporabnik (id_uporabnika, uporabljen),
+    CONSTRAINT fk_zeton_uporabnik FOREIGN KEY (id_uporabnika)
+        REFERENCES uporabnik (id_uporabnika) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT chk_zeton_uporabljen CHECK (uporabljen IN (0, 1)),
+    CONSTRAINT chk_zeton_format CHECK (zeton REGEXP '^[0-9a-f]{64}$')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE kategorija (
+    id_kategorije INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    naziv VARCHAR(100) NOT NULL,
+    id_nadkategorije INT UNSIGNED NULL,
+    PRIMARY KEY (id_kategorije),
+    KEY ix_kategorija_nadkategorija (id_nadkategorije),
+    CONSTRAINT fk_kategorija_nadkategorija FOREIGN KEY (id_nadkategorije)
+        REFERENCES kategorija (id_kategorije) ON UPDATE RESTRICT ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE artikel (
     id_artikla INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    id_kategorije INT UNSIGNED NOT NULL,
     naziv VARCHAR(150) NOT NULL,
     opis TEXT NOT NULL,
     cena DECIMAL(10,2) NOT NULL,
     aktiven BOOLEAN NOT NULL DEFAULT TRUE,
     PRIMARY KEY (id_artikla),
     KEY ix_artikel_aktiven_naziv (aktiven, naziv),
+    KEY ix_artikel_kategorija (id_kategorije, aktiven),
+    CONSTRAINT fk_artikel_kategorija FOREIGN KEY (id_kategorije)
+        REFERENCES kategorija (id_kategorije) ON UPDATE RESTRICT ON DELETE RESTRICT,
     CONSTRAINT chk_artikel_cena CHECK (cena >= 0),
     CONSTRAINT chk_artikel_aktiven CHECK (aktiven IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE slika_artikla (
+    id_slike INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    id_artikla INT UNSIGNED NOT NULL,
+    podatki MEDIUMBLOB NOT NULL,
+    mime_tip VARCHAR(100) NOT NULL,
+    glavna BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (id_slike),
+    KEY ix_slika_artikel_glavna (id_artikla, glavna),
+    CONSTRAINT fk_slika_artikel FOREIGN KEY (id_artikla)
+        REFERENCES artikel (id_artikla) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT chk_slika_glavna CHECK (glavna IN (0, 1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE kosarica (
+    id_uporabnika INT UNSIGNED NOT NULL,
+    id_artikla INT UNSIGNED NOT NULL,
+    kolicina INT UNSIGNED NOT NULL DEFAULT 1,
+    PRIMARY KEY (id_uporabnika, id_artikla),
+    KEY ix_kosarica_artikel (id_artikla),
+    CONSTRAINT fk_kosarica_uporabnik FOREIGN KEY (id_uporabnika)
+        REFERENCES uporabnik (id_uporabnika) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_kosarica_artikel FOREIGN KEY (id_artikla)
+        REFERENCES artikel (id_artikla) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT chk_kosarica_kolicina CHECK (kolicina > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE ocena (
+    id_uporabnika INT UNSIGNED NOT NULL,
+    id_artikla INT UNSIGNED NOT NULL,
+    ocena TINYINT UNSIGNED NOT NULL,
+    datum DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_uporabnika, id_artikla),
+    KEY ix_ocena_artikel (id_artikla),
+    CONSTRAINT fk_ocena_uporabnik FOREIGN KEY (id_uporabnika)
+        REFERENCES uporabnik (id_uporabnika) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT fk_ocena_artikel FOREIGN KEY (id_artikla)
+        REFERENCES artikel (id_artikla) ON UPDATE RESTRICT ON DELETE RESTRICT,
+    CONSTRAINT chk_ocena_vrednost CHECK (ocena BETWEEN 1 AND 5)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE narocilo (
@@ -115,15 +186,16 @@ CREATE TABLE postavka_narocila (
     CONSTRAINT chk_postavka_cena CHECK (cena_ob_nakupu >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Poslovna pravila, ki jih mora izvajati PHP znotraj transakcij:
--- * Samo stranka (id_vloge = 3) ima naslov in oddaja narocila.
--- * Samo osebje (id_vloge IN (1,2)) ima certifikate.
--- * Vloge obstojecih racunov se ne spreminjajo; deaktivacija je UPDATE.
+-- Poslovna pravila, ki jih izvaja PHP:
+-- * Samo stranka ima naslov, kosarico, oddaja narocila in ocenjuje.
 -- * Prijava in vsaka zascitena operacija preverita aktiven racun in vlogo.
--- * Certifikat mora preveriti Apache; fingerprint iz preverjenega certifikata
---   normaliziramo v male crke brez locil in povezemo z aktivnim racunom.
--- * Ob oddaji zaklenemo/ponovno preverimo aktivne artikle in njihove cene;
---   narocilo in vsaj eno postavko vstavimo v eni transakciji.
--- * Prehode statusa izvajamo s pogojnim UPDATE in preverimo stevilo vrstic:
---   neobdelano -> potrjeno/preklicano; potrjeno -> stornirano.
--- * Dostop do narocil stranke vedno omejimo na ID prijavljenega uporabnika.
+-- * Potrditev e-poste preveri veljavnost zetona; v transakciji ga oznaci
+--   kot uporabljenega in nastavi email_potrjen. Surov zeton se ne hrani.
+-- * Vloge obstojecih racunov se ne spreminjajo; deaktivacija je UPDATE.
+-- * Samo osebje ima certifikate; Apache mora preveriti veljavnost certifikata.
+-- * Cikel v hierarhiji kategorij ni dovoljen; preveri celotno verigo prednikov.
+-- * Za artikel je lahko najvec ena glavna slika, preverjeno v transakciji.
+-- * Aktivne artikle in aktualne cene ponovno preveri pri potrditvi nakupa.
+-- * Narocilo, vsaj eno postavko in praznjenje kosarice shrani atomsko.
+-- * Prehodi statusa: neobdelano -> potrjeno/preklicano; potrjeno -> stornirano.
+-- * Dostop do narocil, kosarice in ocen omeji na pooblasceni racun.
