@@ -490,3 +490,46 @@ Pred zagovorom shranimo tudi lokalno, preverjeno kopijo podatkovne baze.
 ---
 
 Projekt je namenjen izvedbi seminarske naloge pri predmetu Elektronsko poslovanje.
+
+## Organizacija repozitorija
+
+Projekt uporablja ločeno strukturo med javnim delom (`public/`), zaledno logiko (`src/`) in konfiguracijo (`config/`). Korenski `Project URL` v brskalniku / NetBeansu kaže na `https://localhost/netbeans/EP_project/public/`.
+
+```text
+EP_project/
+├── database/           # SQL skripte (shema, seed, migracija v2) in ER-diagram
+├── config/             # Branje .env in PDO povezava na MySQL (zaprt dostop prek .htaccess)
+├── src/                # Aplikacijska logika in predloge (niso javno dostopne)
+│   ├── helpers/        # Pomožne funkcije (auth, validation, csrf, response)
+│   ├── models/         # PDO poizvedbe po tabelah baze
+│   └── views/          # HTML/PHP predloge: layout/, stranka/, admin/, prodajalec/
+├── public/             # Edina javno dostopna mapa (spletne strani in API)
+│   ├── index.php       # Domača stran / katalog (A)
+│   ├── artikel.php     # Podrobnosti artikla in ocene (A)
+│   ├── slika.php       # Prikaz binarnih slik iz tabele slika_artikla (C/A)
+│   ├── assets/         # Skupni CSS in JS
+│   ├── stranka/        # Košarica, naročila, profil stranke (A)
+│   ├── auth/           # Prijava, registracija, potrditev e-pošte, prijava-osebje (B)
+│   ├── admin/          # Upravljanje prodajalcev in profil admina (B)
+│   ├── prodajalec/     # Kategorije, artikli, slike, stranke, naročila (C)
+│   └── api/            # PHP/JSON spletna storitev za Android (C + A/B)
+├── android/            # Mobilna aplikacija Android
+├── .env.example        # Predloga konfiguracije baze (brez pravih gesel)
+├── .gitignore          # Izključi .env, zasebne ključe in lokalne nastavitve IDE
+├── .htaccess           # Blokira neposreden dostop do .env in .git datotek
+└── README.md
+```
+
+### Kaj spada kam
+* **`database/`** – samo SQL skripte in ER-diagram. Nobenih osebnih ali produkcijskih izvozov.
+* **`config/`** – `env.php` in `db.php`. Prave nastavitve ostanejo lokalno v `.env` (nikoli v Git).
+* **`src/`** – vso logiko, poizvedbe in predloge, ki jih vključujemo z `require`, da niso neposredno klicane prek URL-ja.
+* **`public/`** – samo vstopne datoteke, do katerih dostopa brskalnik ali Android. Vsaka vloga ima svojo podmapo, da zmanjšamo Git konflikte (`stranka/` = A, `auth/` + `admin/` = B, `prodajalec/` = C).
+* **`.gitkeep`** – prazne datoteke, ki držijo prazne mape v Git-u; lahko se pobrišejo, ko je v mapi prva prava datoteka.
+
+### Prevzem strukture za ostala člana
+Strukture **ni treba ustvarjati ročno**. Ko je struktura združena v `develop`, si jo na svoji veji (`admin` ali `prodajalec`) preprosto potegnete z:
+```bash
+git fetch origin
+git merge origin/develop
+```
