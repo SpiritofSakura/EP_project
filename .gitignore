@@ -11,3 +11,6 @@ nbproject/private/
 .vscode/
 .DS_Store
 Thumbs.db
+
+nbproject/
+*.swp
