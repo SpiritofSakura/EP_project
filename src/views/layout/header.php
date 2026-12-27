@@ -1,6 +1,11 @@
 <?php
 $pageTitle = $pageTitle ?? 'TMG power - EP Ftines';
-$baseUrl = $baseUrl ?? '/netbeans/EP_project/public';
+
+if (!isset($baseUrl)) {
+    $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+    $publicPos = strpos($scriptName, '/public/');
+    $baseUrl = ($publicPos !== false) ? substr($scriptName, 0, $publicPos + 7) : '';
+}
 
 if(session_status() === PHP_SESSION_NONE){
     session_start();
