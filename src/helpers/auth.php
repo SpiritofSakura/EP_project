@@ -5,11 +5,17 @@ const ROLE_ADMIN = 1;
 const ROLE_PRODAJALEC = 2;
 const ROLE_STRANKA = 3;
 
+const SESSION_IDLE_TIMEOUT = 1800; // 30 minut neaktivnosti
+const AUTH_REQUIRE_EMAIL_VERIFICATION = false; // 1. faza: potrditev e-pošte je razširjena storitev
+
 function auth_start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
         return;
     }
+
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
 
     $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
 
@@ -29,12 +35,27 @@ function e(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function hash_password(string $password): string
+{
+    return password_hash($password, PASSWORD_DEFAULT);
+}
+
+function public_url(string $path = ''): string
+{
+    $script = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+    $pos = strpos($script, '/public/');
+    $base = ($pos !== false) ? substr($script, 0, $pos + 7) : '';
+
+    return $base . '/' . ltrim($path, '/');
+}
+
 function csrf_token(): string
 {
     auth_start_session();
     if (empty($_SESSION['csrf_token'])) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
+
     return $_SESSION['csrf_token'];
 }
 
@@ -44,7 +65,41 @@ function csrf_verify(?string $token): bool
     if (empty($_SESSION['csrf_token']) || !is_string($token)) {
         return false;
     }
+
     return hash_equals($_SESSION['csrf_token'], $token);
+}
+
+function auth_wants_json(): bool
+{
+    $accept = (string) ($_SERVER['HTTP_ACCEPT'] ?? '');
+    $requestedWith = (string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');
+
+    return stripos($accept, 'application/json') !== false
+        || strcasecmp($requestedWith, 'XMLHttpRequest') === 0;
+}
+
+function auth_deny_access(int $statusCode, string $message, ?string $redirectUrl = null): never
+{
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+    http_response_code($statusCode);
+
+    if ($statusCode === 302 && $redirectUrl !== null) {
+        header('Location: ' . $redirectUrl);
+        exit;
+    }
+
+    if (auth_wants_json()) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => false,
+            'error' => $message,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    header('Content-Type: text/plain; charset=utf-8');
+    exit($message);
 }
 
 function get_client_cert_fingerprint(): ?string
@@ -64,7 +119,8 @@ function get_client_cert_fingerprint(): ?string
     }
 
     $fingerprint = strtolower($fingerprint);
-    return preg_match('/^[0-9a-f]{64}$/', $fingerprint) === 1 ? $fingerprint : null;
+
+    return preg_match('/\A[0-9a-f]{64}\z/', $fingerprint) === 1 ? $fingerprint : null;
 }
 
 function has_valid_staff_certificate(PDO $pdo, int $userId): bool
@@ -97,7 +153,7 @@ function attempt_login(PDO $pdo, string $email, string $password): array
 {
     auth_start_session();
 
-    $email = trim(mb_strtolower($email));
+    $email = trim(mb_strtolower($email, 'UTF-8'));
     if ($email === '' || $password === '') {
         return ['ok' => false, 'error' => 'Vnesite e-poštni naslov in geslo.', 'user' => null];
     }
@@ -111,7 +167,8 @@ function attempt_login(PDO $pdo, string $email, string $password): array
     $stmt->execute([':email' => $email]);
     $user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$user || !password_verify($password, (string) $user['geslo_hash'])) {
+    $storedHash = $user ? (string) $user['geslo_hash'] : '';
+    if (!$user || !password_verify($password, $storedHash)) {
         return ['ok' => false, 'error' => 'Napačen e-poštni naslov ali geslo.', 'user' => null];
     }
 
@@ -122,7 +179,7 @@ function attempt_login(PDO $pdo, string $email, string $password): array
     $roleId = (int) $user['id_vloge'];
     $userId = (int) $user['id_uporabnika'];
 
-    if ($roleId === ROLE_STRANKA && (int) $user['email_potrjen'] !== 1) {
+    if (AUTH_REQUIRE_EMAIL_VERIFICATION && $roleId === ROLE_STRANKA && (int) $user['email_potrjen'] !== 1) {
         return [
             'ok' => false,
             'error' => 'Pred prvo prijavo morate potrditi svoj e-poštni naslov.',
@@ -140,10 +197,23 @@ function attempt_login(PDO $pdo, string $email, string $password): array
         }
     }
 
+    if (password_needs_rehash($storedHash, PASSWORD_DEFAULT)) {
+        $rehashStmt = $pdo->prepare(
+            'UPDATE uporabnik SET geslo_hash = :geslo_hash WHERE id_uporabnika = :id_uporabnika'
+        );
+        $rehashStmt->execute([
+            ':geslo_hash' => hash_password($password),
+            ':id_uporabnika' => $userId,
+        ]);
+    }
+
+    unset($user['geslo_hash']);
+
     session_regenerate_id(true);
     $_SESSION['id_uporabnika'] = $userId;
     $_SESSION['id_vloge'] = $roleId; // int, ker header.php preverja z ===
     $_SESSION['ime_priimek'] = $user['ime'] . ' ' . $user['priimek'];
+    $_SESSION['last_activity'] = time();
 
     return ['ok' => true, 'error' => null, 'user' => $user];
 }
@@ -155,15 +225,14 @@ function logout_user(): void
 
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
-        setcookie(
-            session_name(),
-            '',
-            time() - 42000,
-            $params['path'],
-            $params['domain'],
-            $params['secure'],
-            $params['httponly']
-        );
+        setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $params['path'] ?: '/',
+            'domain' => $params['domain'] ?? '',
+            'secure' => (bool) ($params['secure'] ?? false),
+            'httponly' => (bool) ($params['httponly'] ?? true),
+            'samesite' => $params['samesite'] ?: 'Lax',
+        ]);
     }
 
     session_destroy();
@@ -175,6 +244,12 @@ function current_user(PDO $pdo): ?array
 
     $userId = isset($_SESSION['id_uporabnika']) ? (int) $_SESSION['id_uporabnika'] : 0;
     if ($userId <= 0) {
+        return null;
+    }
+
+    $lastActivity = isset($_SESSION['last_activity']) ? (int) $_SESSION['last_activity'] : 0;
+    if ($lastActivity > 0 && (time() - $lastActivity) > SESSION_IDLE_TIMEOUT) {
+        logout_user();
         return null;
     }
 
@@ -194,7 +269,7 @@ function current_user(PDO $pdo): ?array
 
     $roleId = (int) $user['id_vloge'];
 
-    if ($roleId === ROLE_STRANKA && (int) $user['email_potrjen'] !== 1) {
+    if (AUTH_REQUIRE_EMAIL_VERIFICATION && $roleId === ROLE_STRANKA && (int) $user['email_potrjen'] !== 1) {
         logout_user();
         return null;
     }
@@ -205,20 +280,35 @@ function current_user(PDO $pdo): ?array
     }
 
     $_SESSION['id_vloge'] = $roleId;
+    $_SESSION['ime_priimek'] = $user['ime'] . ' ' . $user['priimek'];
+    $_SESSION['last_activity'] = time();
+
     return $user;
 }
 
-function require_role(PDO $pdo, array $allowedRoles, string $loginUrl = '../auth/prijava.php'): array
+function require_login(PDO $pdo, ?string $loginUrl = null): array
 {
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    header('Pragma: no-cache');
+
     $user = current_user($pdo);
     if ($user === null) {
-        header('Location: ' . $loginUrl);
-        exit;
+        $target = $loginUrl ?? public_url('auth/prijava.php');
+        if (auth_wants_json()) {
+            auth_deny_access(401, 'Zahteva je avtenticirana prijava.');
+        }
+        auth_deny_access(302, 'Preusmeritev na prijavo.', $target);
     }
 
+    return $user;
+}
+
+function require_role(PDO $pdo, array $allowedRoles, ?string $loginUrl = null): array
+{
+    $user = require_login($pdo, $loginUrl);
+
     if (!in_array((int) $user['id_vloge'], $allowedRoles, true)) {
-        http_response_code(403);
-        exit('Dostop zavrnjen (403): nimate ustreznih pravic.');
+        auth_deny_access(403, 'Dostop zavrnjen (403).');
     }
 
     return $user;
@@ -227,8 +317,8 @@ function require_role(PDO $pdo, array $allowedRoles, string $loginUrl = '../auth
 function redirect_for_role(int $roleId): string
 {
     return match ($roleId) {
-        ROLE_ADMIN => '../admin/index.php',
-        ROLE_PRODAJALEC => '../prodajalec/index.php',
-        default => '../index.php',
+        ROLE_ADMIN => public_url('admin/index.php'),
+        ROLE_PRODAJALEC => public_url('prodajalec/index.php'),
+        default => public_url('index.php'),
     };
 }
