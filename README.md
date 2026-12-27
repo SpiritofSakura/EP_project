@@ -4,7 +4,15 @@ Skupinski projekt pri predmetu **Elektronsko poslovanje**: razvoj spletne prodaj
 
 Spletna trgovina je namenjena pregledu in iskanju artiklov po kategorijah, registraciji in prijavi strank, oddaji naročil ter upravljanju uporabnikov, artiklov in naročil. Razširjeni podatkovni model v2 predvideva tudi potrjevanje e-pošte, slike izdelkov, trajno košarico in ocenjevanje artiklov.
 
-Projekt je v razvojni fazi. Skupna MySQL baza je vzpostavljena; model v2 se v obstoječo bazo uvede z migracijo. Implementacija in integracijsko testiranje funkcionalnosti še sledita.
+Projekt je v razvojni fazi. Skupna MySQL baza je vzpostavljena, za razširjeni model v2 pa je pripravljena migracija, če še ni bila izvedena. Delitev dela temelji na predhodno dogovorjeni razporeditvi treh članov.
+
+## Obseg prve faze
+
+V prvi fazi izdelamo **vse osnovne storitve, ki prinesejo 50 % ocene** glede na navodila seminarske naloge. To vključuje štiri spletne vloge, varnost in certifikate, podatkovno bazo ter osnovno Android aplikacijo z dvema zaslonoma in spletno storitvijo. Android aplikacijo izdelamo po integraciji osnovnega spletnega dela, vendar še pred zaključkom prve faze.
+
+CAPTCHA, potrjevanje e-pošte, slike, napredno iskanje, ocenjevanje ter dodatne mobilne funkcije odložimo do druge faze. Razširjene tabele že obstajajo v pripravljeni shemi v2, zato jih ni treba odstranjevati. Njihova prisotnost ne pomeni, da so funkcije že implementirane. V prvi fazi ne uvajamo obveznega pogoja potrjene e-pošte; za artikle uporabimo obstoječo kategorijo.
+
+Podrobna razdelitev nalog po članih, merila za dokončanje in vrstni red dela so v poglavju [Delitev dela](#delitev-dela).
 
 ## Tehnologije
 
@@ -16,12 +24,12 @@ Projekt je v razvojni fazi. Skupna MySQL baza je vzpostavljena; model v2 se v ob
 
 ## Uporabniške vloge
 
-| Vloga | Predvidene funkcionalnosti |
+| Vloga | Osnovne funkcionalnosti (prva faza) |
 |---|---|
-| Gost | Pregled aktivnih artiklov, kategorij, slik in ocen; registracija |
-| Stranka | Potrditev e-pošte, prijava, urejanje profila, košarica, oddaja naročil, pregled lastnih nakupov, ocenjevanje artiklov |
-| Prodajalec | Upravljanje kategorij, artiklov, slik in strank; pregled, potrditev, preklic in storniranje naročil |
-| Administrator | Upravljanje računov prodajalcev in lastnega profila |
+| Gost | Pregled aktivnih artiklov in registracija prek HTTPS |
+| Stranka | Prijava in odjava, lastni profil in geslo, pregled artiklov, košarica, povzetek in oddaja naročila, zgodovina svojih nakupov |
+| Prodajalec | Prijava in odjava z X.509, lastni profil in geslo, upravljanje artiklov in računov strank, pregled, potrditev, preklic in storniranje naročil |
+| Administrator | Prijava in odjava z X.509, lastni profil in geslo, ustvarjanje, urejanje, aktiviranje in deaktiviranje računov prodajalcev |
 
 Gost nima uporabniškega zapisa v podatkovni bazi. Administrator in prodajalec za dostop potrebujeta veljavno osebno digitalno potrdilo X.509.
 
@@ -307,12 +315,12 @@ Vsi tuji ključi uporabljajo `ON UPDATE RESTRICT` in `ON DELETE RESTRICT`; refer
 Omejitve, ki jih SQL ne zagotavlja v celoti, so obveznost aplikacijske plasti:
 
 - Uporabnike in artikle deaktiviramo z atributom `aktiven` (mehki izbris).
-- Registrirana stranka potrdi svoj e-naslov. Naključni žeton je enkraten, časovno omejen; v bazi se shrani samo njegova zgoščena vrednost. Potrditev uporabnika in označitev uporabljenega žetona izvedemo v isti transakciji. Ob spremembi e-pošte je potrebna ponovna potrditev.
-- Samo aktivna pooblaščena stranka sme urejati svojo košarico, oddati naročilo in podati svojo oceno. Aplikacija določi potek dostopa do funkcij, ki zahtevajo potrjeno e-pošto; dostop osebja dodatno zahteva preverjen certifikat.
+- V drugi fazi, če izberemo razširitev V2 potrditev e-pošte, registrirana stranka potrdi svoj e-naslov. Naključni žeton je enkraten, časovno omejen; v bazi se shrani samo njegova zgoščena vrednost. Potrditev uporabnika in označitev uporabljenega žetona izvedemo v isti transakciji. Ob spremembi e-pošte je potrebna ponovna potrditev.
+- Samo aktivna pooblaščena stranka sme urejati svojo košarico in oddati naročilo; v drugi fazi enako velja za ocenjevanje. Potrjena e-pošta v prvi fazi ni pogoj za prijavo ali nakup. Dostop osebja dodatno zahteva preverjen certifikat.
 - Košarica se trajno hrani v tabeli `kosarica` (ne samo v PHP-seji). Prijavljena stranka lahko količino spremeni, postavko odstrani ali košarico izprazni. Gost lahko uporablja začasno sejo, če je to potrebno.
-- Kategorija ne sme postati lastna nadkategorija, niti ne sme nastati posredni cikel. PHP mora pred spremembo preveriti hierarhijo.
-- Artikel ima lahko več slik, med njimi največ eno glavno. To zagotavlja aplikacija v transakciji, saj sam stolpec `glavna` tega ne omejuje. Preveri dejansko vrsto in dovoljeno velikost naložene slike.
-- Ocena artikla je med 1 in 5. Sestavljeni ključ prepreči več ocen istega artikla iste stranke.
+- Če pozneje dodamo upravljanje hierarhije kategorij, kategorija ne sme postati lastna nadkategorija, niti ne sme nastati posredni cikel. PHP mora pred spremembo preveriti hierarhijo.
+- V drugi fazi, če izberemo razširitev za slike, ima artikel lahko več slik, med njimi največ eno glavno. To zagotavlja aplikacija v transakciji, saj sam stolpec `glavna` tega ne omejuje. Preveri dejansko vrsto in dovoljeno velikost naložene slike.
+- V drugi fazi, če izberemo razširitev za ocenjevanje, je ocena artikla med 1 in 5. Sestavljeni ključ prepreči več ocen istega artikla iste stranke.
 - Naročilo, pripadajoče postavke in praznjenje naročene košarice izvedemo v eni transakciji. Pred oddajo ponovno preverimo aktivnost artiklov in njihove cene. Vsako naročilo mora imeti vsaj eno postavko.
 - Skupna vrednost naročila se izračuna iz količin in cen ob nakupu; shranjene cene se pri spremembi kataloga ne spreminjajo.
 - PHP preverja pripadnost vlog, veljavnost certifikata, lastništvo podatkov, dovoljene prehode statusov in vhodne podatke.
@@ -366,7 +374,7 @@ Preizkusimo povezavo s **Test Connection**. Za urejanje podatkov mora imeti rač
 
 **Migracijo izvede le en član, le enkrat.** Ne izvajamo ponovno skript za prazno bazo. MySQL DDL implicitno potrjuje spremembe; če migracija delno odpove, izvajanje ustavimo, pregledamo stanje in uporabimo preverjeno varnostno kopijo ali pripravimo popravek. Ne ponavljamo celotne skripte na slepo.
 
-Migracija ne briše tabel ali obstoječih vrstic. Obstoječim artiklom dodeli kategorijo `Nerazvrščeno` brez spreminjanja njihovih ID-jev, opisov in cen. Obstoječi uporabniki dobijo `email_potrjen = FALSE`, ker prejšnji model ni hranil potrditev e-pošte; potrditev je treba urediti po dejanskem postopku. Novi žetoni, košarice, slike in ocene se napolnijo prek aplikacije. Če je kdo že implementiral košarico v PHP-seji, se mora ta logika prilagoditi novi tabeli.
+Migracija ne briše tabel ali obstoječih vrstic. Obstoječim artiklom dodeli kategorijo `Nerazvrščeno` brez spreminjanja njihovih ID-jev, opisov in cen. Obstoječi uporabniki dobijo `email_potrjen = FALSE`, ker prejšnji model ni hranil potrditev e-pošte; v prvi fazi to ni pogoj za prijavo. Če v drugi fazi izberemo potrditveno e-pošto, potrditev uredimo po dejanskem postopku. Novi žetoni, košarice, slike in ocene se napolnijo prek aplikacije. Če je kdo že implementiral košarico v PHP-seji, se mora ta logika prilagoditi novi tabeli.
 
 ### 4. Lokalna namestitev v prazno bazo
 
@@ -436,25 +444,272 @@ EP_project/
 
 ## Delitev dela
 
-| Član | Področje dela |
-|---|---|
-| A | Skupni spletni vmesnik, gost, stranka, košarica, ocenjevanje in oddaja naročila |
-| B | Strežnik, certifikati, prijava, potrditev e-pošte, upravljanje računov in administrator |
-| C | Podatkovna baza, kategorije, katalog, slike, prodajalec in spletna storitev |
+Razporeditev za prvih 50 % ocene (osnovne storitve).
 
-Mobilni del se začne po uspešni integraciji osnovnih spletnih funkcij. Član A pripravi seznam artiklov, B zaslon podrobnosti in HTTPS-povezavo, C pa spletno storitev.
+### Odgovornosti članov
+
+| Član | Ime | Veja | Glavno področje | Prispevek k Android aplikaciji |
+|---|---|---|---|---|
+| A | **Gašper** | `stranka` | Skupni vizualni okvir, anonimni odjemalec, stranka, košarica in oddaja naročila | Zaslon s seznamom artiklov |
+| B | **Matija** | `admin` | Strežnik, HTTPS, certifikati, skupna uporabniška logika in administrator | Skupna HTTPS-komunikacija in povezava z API-jem |
+| C | **Tjaš** | `prodajalec` | Podatkovna baza, katalog, prodajalec, obdelava naročil in spletna storitev | Zaslon s podrobnostmi artikla in spletna storitev |
+
+Vsak član je odgovoren za delovanje svojega področja, vključno s spletnim vmesnikom, pripadajočo strežniško logiko in testiranjem. Gašper pripravi začetno vizualno predlogo; Matija in Tjaš jo uporabita za svoje vmesnike. Gašper ne izdeluje celotnega uporabniškega vmesnika namesto drugih članov.
+
+Podatkovni model in SQL-skripte je pripravil Tjaš; izdelava baze se upošteva pri njegovem prispevku. Še vedno je treba preveriti stanje skupne baze, uskladiti različico sheme z aplikacijo in opraviti integracijske teste. Razporeditev je dogovor o odgovornostih, ne potrditev, da so navedene funkcionalnosti že izdelane.
+
+### A – Gašper: anonimni odjemalec in stranka
+
+**Cilj:** omogočiti celoten nakupovalni proces od obiska spletne trgovine do oddaje naročila in pregleda zgodovine svojih nakupov.
+
+**A1. Skupni vizualni okvir**
+
+- [ ] Pripravi osnovno strukturo spletnih strani (glava, navigacija, glavna vsebina in noga).
+- [ ] Pripravi skupni CSS in osnovne komponente, kot so obrazci, gumbi, tabele ter prikaz napak.
+- [ ] Pripravi domačo stran trgovine in referenčno stran s katalogom, da imata Matija in Tjaš usklajen izgled svojih strani.
+- [ ] V sodelovanju z Matijo in Tjašem dogovori imena skupnih datotek, povezave in strukturo projekta.
+- [ ] Navigacijo prilagodi vlogi prijavljenega uporabnika; skrita povezava sama po sebi ni zaščita dostopa – Matijeva strežniška logika mora preveriti dovoljenja.
+
+**A2. Anonimni odjemalec**
+
+- [ ] Prikaže seznam aktivnih artiklov z nazivom, opisom in ceno. Neaktivnih artiklov ne prikaže.
+- [ ] Omogoči ogled podrobnosti posameznega aktivnega artikla.
+- [ ] Izdelava obrazca za registracijo stranke: ime, priimek, e-pošta, geslo, ulica, hišna številka in izbira pošte/poštne številke.
+- [ ] Poveže registracijo s skupnimi funkcijami uporabniških računov, ki jih izdela Matija, in prikaže napake validacije.
+- [ ] Registracijski obrazec in pošiljanje podatkov potekata prek HTTPS; običajen anonimen ogled kataloga je dostopen prek javnega in zavarovanega kanala v skladu z navodili.
+
+**A3. Prijava, odjava in profil stranke**
+
+- [ ] Pripravi prijavni obrazec in ga poveže z Matijevim skupnim sistemom prijave.
+- [ ] Omogoči odjavo in ustrezen preusmeritveni tok.
+- [ ] Izdelava uporabniškega profila za pregled in spremembo imena, priimka, e-pošte in naslova.
+- [ ] Omogoči varno spremembo gesla prek Matijeve skupne funkcije; gesla nikoli ne prikazuje ali shranjuje neposredno.
+- [ ] Vse strani stranke delujejo prek HTTPS in so dostopne le aktivni stranki z ustreznimi dovoljenji.
+
+**A4. Košarica in nakup**
+
+- [ ] Omogoči dodajanje aktivnih artiklov v košarico prijavljene stranke.
+- [ ] Prikaže vsebino košarice, količine, cene posameznih enot, vmesne zneske in končno vrednost.
+- [ ] Omogoči spreminjanje pozitivnih celoštevilskih količin, odstranitev artikla in praznjenje košarice.
+- [ ] Košarico poveže s tabelo `kosarica` in zagotovi, da uporabnik dostopa samo do svoje košarice.
+- [ ] Pred zaključkom nakupa prikaže povzetek izdelkov in predračun; za osnovno fazo ni potrebna integracija plačilnih sistemov.
+- [ ] Ob potrditvi preveri, da košarica ni prazna in da so artikli še aktivni; cene pridobi iz baze, ne iz vrednosti, ki jih pošlje odjemalec.
+- [ ] V eni transakciji ustvari naročilo s statusom `neobdelano`, pripadajoče postavke s ceno ob nakupu in odstrani naročene postavke iz košarice.
+- [ ] Ob napaki zagotovi, da se ne ustvari delno naročilo in ne izgubi vsebina košarice.
+- [ ] S Tjašem preveri, da se uspešno oddano naročilo pojavi med prodajalčevimi neobdelanimi naročili.
+
+**A5. Pregled preteklih nakupov**
+
+- [ ] Prikaže seznam lastnih naročil, njihov datum, skupno vrednost in status.
+- [ ] Prikaže podrobnosti naročila, artikle, količine in shranjene cene ob nakupu.
+- [ ] Podpira vsa štiri stanja iz navodil: neobdelano, potrjeno, preklicano in stornirano.
+- [ ] Preveri, da stranka ne more dostopati do naročil druge stranke.
+
+**A6. Android (po integraciji spletnega dela)**
+
+- [ ] Izdelava prvega zaslona s seznamom aktivnih artiklov.
+- [ ] Uporabi Matijev skupni HTTP/HTTPS-odjemalec in Tjašev API.
+- [ ] Omogoči izbiro artikla in posreduje njegov ID Tjaševemu zaslonu s podrobnostmi.
+- [ ] Prikaže stanje nalaganja ter razumljivo sporočilo ob napaki ali praznem seznamu.
+
+**Zaključek dela A:** gost se lahko registrira, aktivna stranka se prijavi, uredi profil, nakupuje, odda naročilo in pregleda svojo zgodovino; Android seznam se napolni iz dejanskega API-ja.
+
+### B – Matija: administrator, infrastruktura in skupna uporabniška logika
+
+**Cilj:** pripraviti zavarovano in ponovno uporabljivo osnovo aplikacije, preko katere vsi člani preverjajo uporabnike in upravljajo račune.
+
+**B1. Razvojno okolje, Apache in povezava z bazo**
+
+- [ ] Vzpostavi skupno razvojno oziroma demonstracijsko okolje Linux, Apache in PHP.
+- [ ] Pripravi eno skupno konfiguracijo PDO za dostop do MySQL, ki jo uporabljajo vsi člani.
+- [ ] Pripravi dokumentirane nastavitve za lokalni zagon in vzorčno datoteko `.env.example` brez dejanskih gesel.
+- [ ] Zagotovi, da konfiguracija, ključi in poverilnice niso javno dostopni ali vključeni v Git.
+- [ ] Usmeri spletne poti na dogovorjeni javni direktorij aplikacije.
+
+**B2. HTTPS in certifikatna agencija**
+
+- [ ] Vzpostavi lastno certifikatno agencijo (CA) za projekt.
+- [ ] Z lastno CA izdela strežniško digitalno potrdilo in ga namesti v Apache.
+- [ ] Z isto CA ročno izdela osebne certifikate za administratorja in testne prodajalce, z ustreznimi identitetnimi atributi.
+- [ ] Zagotovi preverjanje odjemalskega certifikata na zaščitenih poteh za osebje in povezavo preverjene identitete s konkretnim uporabnikom v bazi (`certifikat`).
+- [ ] Dostop osebja dovoli samo z veljavnim, aktivnim in ustrezno povezanim certifikatom ter aktivnim uporabniškim računom ustrezne vloge.
+- [ ] Zagotovi HTTPS za vse funkcije stranke in registracijo; anonimen katalog lahko deluje tudi prek javnega kanala, kot zahteva naloga.
+- [ ] Pripravi dokumentacijo konfiguracije in varen postopek namestitve zaupanja lastni CA za preizkušanje. Ne izključujemo preverjanja certifikatov.
+
+**B3. Skupni sistem prijave, sej in uporabniških računov**
+
+- [ ] Implementira skupno prijavno in odjavno logiko v PHP za stranko, administratorja in prodajalca, pri osebju z zahtevanim preverjanjem certifikata.
+- [ ] Zagotovi varno zgoščevanje gesel z `password_hash()` in preverjanje z `password_verify()`.
+- [ ] Upravlja seje, preverja aktivnost računa in ob vsaki zaščiteni zahtevi preverja ustrezno vlogo.
+- [ ] Pripravi skupne funkcije, ki jih A in C uporabljata za ustvarjanje, pregled in posodabljanje uporabnikov, urejanje lastnega profila, spremembo gesla ter aktiviranje/deaktiviranje računov.
+- [ ] Skupna uporabniška logika preverja obvezna polja, obliko e-pošte, njeno enoličnost in podatke o naslovu; skrbno loči registracijo stranke od privilegiranih operacij osebja.
+- [ ] Podatke o strankinem uporabniku in naslovu shrani konsistentno v eni transakciji pri operacijah, ki spreminjajo oboje.
+- [ ] Zagotovi, da registracija v prvi fazi ne zahteva potrditvenega e-maila, ker je to razširjena storitev; registrirani račun ima lahko `email_potrjen = FALSE` in je ob veljavnih poverilnicah in aktivnem statusu uporaben.
+- [ ] Ob zavrnjenem dostopu vrne ustrezen rezultat, ne razkriva zaupnih informacij in zaščito preverja na strežniku.
+
+**B4. Administrator**
+
+- [ ] Ročno ustvari enega administratorja z varno zgoščenim geslom in dejanskim pripadajočim certifikatom. Drugi administrator ni dovoljen.
+- [ ] Pripravi vmesnik administratorja za prijavo, odjavo in urejanje lastnih atributov ter gesla.
+- [ ] Prikaže seznam prodajalcev in omogoči pregled posameznega računa.
+- [ ] Omogoči ustvarjanje prodajalca, spreminjanje njegovih atributov ter aktiviranje in deaktiviranje.
+- [ ] Zagotovi, da administrator pri tem ne spreminja drugih uporabniških vlog in da so osebni certifikati prodajalcev pravilno povezani.
+- [ ] Preveri, da se deaktiviran prodajalec ne more prijaviti ali nadaljevati zaščitenih operacij z obstoječo sejo.
+
+**B5. Android (po integraciji spletnega dela)**
+
+- [ ] Pripravi skupni odjemalec za komunikacijo z API-jem in dogovor o osnovnem URL-ju.
+- [ ] Nastavi ustrezno zaupanje lastni CA v razvojnem Android okolju in preverjanje identitete strežnika, brez izključitve preverjanja certifikata.
+- [ ] Pripravi skupno obdelavo omrežnih napak in HTTP-odzivov ter rešitev posreduje Gašperju in Tjašu.
+- [ ] Preveri delovanje povezave z dejansko spletno storitvijo na testni napravi ali emulatorju.
+
+**Zaključek dela B:** vse spletne vloge uporabljajo skupni sistem identitete, osebje se pravilno overi s certifikatom, stranka deluje prek HTTPS, administrator upravlja prodajalce, mobilni odjemalec pa se lahko varno poveže s spletno storitvijo.
+
+### C – Tjaš: prodajalec, podatkovna baza in poslovna logika
+
+**Cilj:** omogočiti upravljanje prodaje, od vzdrževanja kataloga do obdelave naročil in upravljanja strank, ter omogočiti mobilni aplikaciji prikaz kataloga.
+
+**C1. Podatkovna baza in integracija**
+
+- [x] Izdelava podatkovnega modela fitnes trgovine in vzpostavitev skupne MySQL baze.
+- [x] Priprava SQL-sheme, začetnih podatkov in migracije razširjenega modela.
+- [ ] Preveri dejansko strukturo skupne baze in po potrebi koordinira enkratno izvedbo migracije po postopku v dokumentaciji.
+- [ ] Članoma razloži tabele, relacije, ključe, obvezne atribute, osnovne indekse in razlog za 3NF.
+- [ ] Uskladi dostop do testnih podatkov, pripravo varnostne kopije ter spremembe strukture.
+- [ ] Preveri, da aktivni artikli pripadajo kategoriji in da so količine, cene, ključi ter povezave dosledni.
+
+**C2. Katalog – upravljanje artiklov**
+
+Katalog pomeni podatkovni in poslovni del artiklov, ne kupčevega vizualnega vmesnika, ki ga izdeluje Gašper.
+
+- [ ] Izdelava prodajalčevega pregleda aktivnih in neaktivnih artiklov ter podrobnosti artikla.
+- [ ] Izdelava obrazca za dodajanje artikla (naziv, opis, cena in kategorija, ki jo zahteva shema).
+- [ ] Izdelava obrazca za urejanje atributov obstoječega artikla.
+- [ ] Omogoči aktiviranje in deaktiviranje artiklov z atributom `aktiven` brez fizičnega brisanja.
+- [ ] Preveri pravilnost podatkov, zlasti ceno in obvezne atribute.
+- [ ] Za osnovno fazo uporabi že obstoječo oziroma privzeto kategorijo `Nerazvrščeno`; upravljanje celotne hierarhije kategorij, slike, ocene in zaloge niso del te naloge.
+- [ ] Pripravi skupne poizvedbe/funkcije za seznam aktivnih artiklov in podrobnosti aktivnega artikla, ki jih lahko uporabi tudi Gašper.
+
+**C3. Obdelava naročil**
+
+- [ ] Izdelava seznama še neobdelanih naročil; naročilo se prikaže šele po strankini potrditvi nakupa.
+- [ ] Prikaže podrobnosti naročila: stranko, datum, artikle, količine, cene ob nakupu in skupno vrednost.
+- [ ] Omogoči potrditev ali preklic oddanega, neobdelanega naročila.
+- [ ] Prikaže zgodovino potrjenih naročil in omogoči storniranje izključno že potrjenega naročila.
+- [ ] Na strežniku preveri trenutni status in prepreči nedovoljene prehode; pri hkratnih spremembah preveri uspeh pogojne posodobitve.
+- [ ] Sodeluje z Gašperjem pri preverjanju celotnega toka: košarica → oddano naročilo → prodajalčeva obdelava → osvežen status pri stranki.
+- [ ] Ohrani zgodovinske postavke in cene naročil tudi po deaktivaciji ali spremembi cene artikla.
+
+**C4. Upravljanje strank in vmesnik prodajalca**
+
+- [ ] Pripravi strani prodajalca za prijavo, odjavo in urejanje lastnega profila z uporabo Matijeve skupne uporabniške logike.
+- [ ] Prikaže seznam računov tipa stranka in podrobnosti stranke.
+- [ ] Omogoči ustvarjanje, urejanje, aktiviranje in deaktiviranje računov strank z uporabo Matijevih skupnih funkcij.
+- [ ] Omogoči urejanje naslovnih podatkov stranke; pravilnost podatkov in zapis v povezane tabele preveri skupna uporabniška logika.
+- [ ] Preveri, da prodajalec upravlja samo dovoljene račune strank, ne računov administratorja ali drugih prodajalcev.
+- [ ] Vmesnik za prodajalca uporablja HTTPS, preverjen X.509 certifikat ter ustrezno vlogo in aktivnost računa.
+
+**C5. Spletna storitev (PHP/JSON API)**
+
+Android aplikacija se ne poveže neposredno z MySQL, temveč pošlje zahtevo PHP spletni storitvi, ta uporabi PDO in vrne podatke v obliki JSON.
+
+```mermaid
+flowchart TD
+    A["Android aplikacija"] <-->|"HTTPS / JSON"| B["PHP spletna storitev"]
+    B <-->|"PDO / SQL"| C["MySQL"]
+```
+
+Predvideni minimalni končni točki za prvo fazo:
+
+| Metoda | Pot | Namen |
+|---|---|---|
+| GET | `/api/artikli.php` | Seznam vseh aktivnih artiklov |
+| GET | `/api/artikel.php?id=1` | Podrobnosti izbranega aktivnega artikla |
+
+- [ ] Pripravi obe končni točki ter uporabi skupne poizvedbe iz kataloga.
+- [ ] Dogovori se z Gašperjem in Matijo o obliki JSON, imenih atributov in osnovnem URL-ju.
+- [ ] Seznam vrne vsaj ID, naziv in ceno artikla; podrobnosti vrnejo tudi opis in druge potrebne javne atribute.
+- [ ] Preveri ID artikla, neveljavne in neobstoječe artikle obravnava z ustreznim HTTP-statusom, neaktivnih artiklov ne razkrije.
+- [ ] Preveri, da Android dobi samo javne podatke o artiklih, brez povezovalnih podatkov ali drugih zaupnih informacij.
+- [ ] Preveri odzive na testne podatke in z Matijo preizkusi povezavo prek HTTPS.
+
+Mobilni API za prijavo, urejanje profilov, košarico in naročila v prvi fazi ni potreben. Za osnovno aplikacijo zadostujeta seznam in podrobnosti artiklov.
+
+**C6. Android (po integraciji spletnega dela)**
+
+- [ ] Izdelava drugega zaslona s podrobnostmi izbranega artikla.
+- [ ] Sprejme ID artikla z Gašperjevega zaslona in pridobi podatke iz API-ja.
+- [ ] Prikaže naziv, opis, ceno in ostale potrebne javne podatke artikla.
+- [ ] Prikaže stanje nalaganja ter ustrezno obvestilo ob napaki ali nedostopnem artiklu.
+- [ ] Z Gašperjem in Matijo preveri prehod med obema zaslonoma.
+
+**Zaključek dela C:** prodajalec upravlja katalog, stranke in naročila; baza ostane konsistentna, obe API-končni točki delujeta, Android pa prikaže podrobnosti artikla.
+
+### Skupne tehnične odgovornosti in meje področij
+
+| Področje | Odgovorni član | Sodelovanje |
+|---|---|---|
+| Skupna vizualna predloga | Gašper | Matija in Tjaš izdelata svoje strani na njeni osnovi |
+| Registracija in profil stranke | Gašper | Matijeve skupne funkcije za račune in gesla |
+| Overjanje, seje, vloge, certifikati | Matija | Gašper in Tjaš uporabita skupno zaščito na svojih straneh |
+| Administratorjevo upravljanje prodajalcev | Matija | Skupna uporabniška logika |
+| Prodajalčevo upravljanje strank | Tjaš | Matijeve skupne funkcije za račune in naslove |
+| Seznam in podrobnosti artiklov na spletu | Gašper | Tjaševe funkcije za pridobivanje aktivnih artiklov |
+| Upravljanje kataloga in statusov naročil | Tjaš | Gašper uporablja dogovorjena stanja in podatke |
+| Košarica in oddaja naročila | Gašper | Tjaš preveri integracijo s prodajalčevim seznamom |
+| Podatkovna baza | Tjaš | Vsi člani spremembe predhodno uskladijo |
+| Android seznam, povezava in podrobnosti | Vsi trije | Gašper – seznam; Matija – HTTPS-komunikacija; Tjaš – API in podrobnosti |
+
+Matija zagotovi skupne varnostne gradnike, vendar vsak član preverja vnose, dostop in lastništvo podatkov na svojih funkcionalnostih. Ne uvajamo treh ločenih sistemov prijave, povezav z bazo ali podvojenih funkcij uporabniških računov.
+
+### Vrstni red izvedbe
+
+| Korak | Gašper | Matija | Tjaš | Pogoj za nadaljevanje |
+|---|---|---|---|---|
+| 1. Priprava osnove | Vizualna predloga in skupna struktura | Apache/PHP, PDO in dogovor o skupnih funkcijah | Preverjanje baze, testni podatki in pogodba za katalog | Vsi uporabijo isto osnovo in lahko lokalno razvijajo |
+| 2. Vzporedni razvoj spleta | Gost, registracija, stranka, košarica in nakup | HTTPS, certifikati, prijava in administrator | Prodajalec, artikli, stranke in naročila | Vsak član preizkusi svoje funkcije |
+| 3. Spletna integracija | Oddaja in zgodovina naročila | Skupna zaščita in dostopi | Obdelava naročila in kontrola baze | Delujoč proces od registracije do storniranja potrjenega naročila |
+| 4. Android | Zaslon seznama artiklov | Omrežna/HTTPS-osnova | PHP API in zaslon podrobnosti | Delujeta oba obvezna zaslona in dejanska komunikacija z bazo prek PHP |
+| 5. Zaključek prve faze | Testi stranke/gosta | Testi overjanja in administratorja | Testi prodajalca, podatkov in API-ja | Izpolnjene vse osnovne zahteve za predvidenih 50 % |
+| 6. Razširjene storitve | Šele po skupnem pregledu | Šele po skupnem pregledu | Šele po skupnem pregledu | Ekipa izbere razširitve in se znova dogovori o nalogah |
+
+Ni potrebno, da Matija in Tjaš čakata na dokončan celoten Gašperjev del. Ko je začetna struktura in vizualna predloga dogovorjena, se spletni razvoj odvija vzporedno. Tudi skupne PHP-funkcije se dogovorijo dovolj zgodaj, da lahko člani svoje vmesnike razvijajo in testirajo samostojno.
+
+### Kontrolni seznam za zaključek osnovnih storitev (50 %)
+
+Pred začetkom razširitev ekipa skupaj preveri:
+
+- [ ] Gost lahko uporablja javni in zavarovani kanal za ogled kataloga; registracija poteka samo prek HTTPS.
+- [ ] Stranka se lahko registrira, prijavi in odjavi, uredi profil ter zaključi nakup prek HTTPS.
+- [ ] Košarica omogoča dodajanje in odstranjevanje artiklov ter spremembo količine; pred oddajo je viden predračun.
+- [ ] Naročilo se po potrditvi pojavi pri prodajalcu; stranka vidi izključno svoja naročila z vsemi statusi.
+- [ ] Prodajalec se overi z X.509, uredi profil, upravlja artikle in stranke, potrjuje in preklicuje neobdelana naročila ter stornira samo potrjena naročila.
+- [ ] Administrator se overi z X.509, uredi svoj profil ter ustvari, uredi, aktivira ali deaktivira prodajalca; v bazi je največ en administrator.
+- [ ] Deaktivirani računi in artikli ohranijo podatke, vendar niso več aktivno dostopni za nepooblaščene operacije oziroma nakup.
+- [ ] Apache uporablja strežniško potrdilo lastne CA; osebni certifikati osebja so izdani z isto CA in ustrezno povezani z računi.
+- [ ] Android aplikacija prek spletne storitve prikaže seznam aktivnih artiklov in podrobnosti izbranega artikla na drugem zaslonu.
+- [ ] Vsi deli preverjajo vhodne podatke, uporabljajo parametrizirane poizvedbe, varno izpisujejo vsebino in preverjajo dostop na strežniku.
+- [ ] GET uporabljamo za bralne operacije, POST za spremembe stanja in občutljive pošiljke obrazcev; gesla hranimo varno zgoščena.
+- [ ] Podatkovna baza je usklajena z dokumentirano shemo in modelom 3NF, testni podatki in varnostna kopija so pripravljeni.
+- [ ] Vsi člani lahko samostojno razložijo tako svoj del kot delovanje celotne rešitve; avtorstvo posameznih delov je zapisano za končno poročilo.
+
+Osnovna Android aplikacija je že vključena v zahteve prve faze, čeprav jo izdelamo po spletnem delu. CAPTCHA, potrjevanje e-pošte, prikaz in upravljanje slik artiklov, napredno iskanje, ocenjevanje, napredni uporabniški vmesnik (npr. AJAX) ter razširjene mobilne funkcionalnosti niso pogoj za zaključek osnovnih storitev.
+
+Tehnična zasnova celotnega razširjenega podatkovnega modela je v tem README ohranjena, vendar se funkcije druge faze ne štejejo za že implementirane. V seminarski nalogi lahko razširjene storitve prinesejo največ dodatnih 50 %; manjkajočih osnovnih zahtev z njimi ni mogoče nadomestiti.
+
 
 ## Git potek dela
 
 - `main` – stabilna različica projekta.
 - `develop` – skupna integracijska veja.
-- `stranka` – funkcionalnosti gosta in stranke.
-- `admin` – prijava, varnost in administrator.
-- `prodajalec` – funkcionalnosti prodajalca in katalog.
+- `stranka` – Gašper: funkcionalnosti gosta in stranke.
+- `admin` – Matija: prijava, varnost, skupni uporabniški gradniki in administrator.
+- `prodajalec` – Tjaš: funkcionalnosti prodajalca, podatkovna baza, katalog in API.
 
 Pred začetkom dela preklopimo na svojo vejo, na primer:
 
 ```bash
+git fetch origin
 git switch stranka
 git pull
 ```
@@ -463,27 +718,32 @@ Po opravljeni nalogi:
 
 ```bash
 git status
+# Pred dodajanjem preverimo spremembe in se prepricamo, da ni poverilnic.
 git add .
+git diff --cached
 git commit -m "Implement customer product catalog"
 git push
 ```
 
-Končane funkcionalnosti združujemo v `develop` prek pull requestov, stabilno in preizkušeno različico pa nato v `main`. Spremembe skupne baze vedno predhodno uskladimo z ekipo, dokumentiramo s SQL-migracijo in pred izvedbo pripravimo varnostno kopijo. Neposredno brisanje podatkov ali tabel brez dogovora ni dovoljeno.
+Končane funkcionalnosti združujemo v `develop` prek pull requestov, stabilno in preizkušeno različico pa nato v `main`. Pred delom na novih funkcijah člani po dogovoru vključijo zadnje integrirane spremembe iz `develop` v svojo vejo. Pull request pregleda vsaj še en član; vsak naj v svojih commitih jasno opiše opravljene naloge. Spremembe skupne baze vedno predhodno uskladimo z ekipo, dokumentiramo s SQL-migracijo in pred izvedbo pripravimo varnostno kopijo. Neposredno brisanje podatkov ali tabel brez dogovora ni dovoljeno.
 
 ## Varnost in testiranje
 
 Pri razvoju uporabljamo parametrizirane PDO-poizvedbe, `password_hash()` in `password_verify()`, preverjanje dostopnih pravic na strežniku ter ustrezno kodiranje izpisanih uporabniških podatkov. Za skupno razvojno bazo uporabljamo testne podatke, ne dejanskih osebnih podatkov strank.
 
-Pred integracijo preverimo:
+Pred integracijo osnovne faze preverimo:
 
-- registracijo, potrditev e-pošte, potek in ponovno uporabo žetona;
+- registracijo, prijavo in odjavo ter urejanje profilnih podatkov;
 - dostop glede na vloge, aktivnost računa in veljavnost certifikata;
-- kategorije in preprečevanje ciklov v hierarhiji;
-- dodajanje slik, preverjanje tipa in izbiro glavne slike;
+- javni in zavarovani kanal, uporabo HTTPS pri registraciji in vseh operacijah stranke;
+- pravilnost ustvarjanja in deaktiviranja računov ter artiklov;
 - ohranitev košarice med prijavami, količine in zaščito dostopa do tujih košaric;
-- veljavnost ocen (1–5) in največ eno oceno stranke na artikel;
 - konsistentnost naročila, postavk in košarice ob uspešni ali neuspešni transakciji;
+- dovoljene prehode statusov naročil in ohranitev cen ob nakupu;
+- API za seznam in podrobnosti artiklov ter prehod med obema Android zaslonoma;
 - migracijo na testni kopiji z obstoječimi uporabniki in naročili ter ohranitev podatkov in cen.
+
+Pri izbranih razširitvah v drugi fazi dodamo še pripadajoče teste (npr. veljavnost potrditvenega žetona, slike, ocene, sinhronizacija košarice in mobilna prijava).
 
 Pred zagovorom shranimo tudi lokalno, preverjeno kopijo podatkovne baze.
 
