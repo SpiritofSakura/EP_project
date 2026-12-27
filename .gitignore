@@ -14,3 +14,8 @@ Thumbs.db
 
 nbproject/
 *.swp
+
+*.pem
+*.crt
+*.csr
+*.xdb

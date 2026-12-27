@@ -1,4 +1,5 @@
 <?php
+<<<<<<< HEAD
 declare(strict_type=1);
 
 if(session_status() === PHP_SESSION_NONE){
@@ -22,5 +23,12 @@ if(ini_get('session.use_cookies')) {
 
 session_destroy();
 
+=======
+declare(strict_types=1);
+
+require_once __DIR__ . '/../../src/helpers/auth.php';
+
+logout_user();
+>>>>>>> origin/develop
 header('Location: ../index.php');
 exit;
