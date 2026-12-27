@@ -8,17 +8,12 @@ $napakaBaze = false;
 
 try {
     $sql = '
-        SELECT
-            a.id_artikla,
-            a.naziv,
-            a.opis,
-            a.cena,
-            (
-                SELECT s.id_slike
-                FROM slika_artikla s
-                WHERE s.id_artikla = a.id_artikla
-                ORDER BY s.glavna DESC, s.id_slike ASC
-                LIMIT 1
+        SELECT a.id_artikla, a.naziv, a.opis, a.cena,
+            ( SELECT s.id_slike
+              FROM slika_artikla s
+              WHERE s.id_artikla = a.id_artikla
+              ORDER BY s.glavna DESC, s.id_slike ASC
+              LIMIT 1
             ) AS id_slike
         FROM artikel a
         WHERE a.aktiven = 1
