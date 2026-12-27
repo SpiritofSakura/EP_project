@@ -35,6 +35,16 @@ function db(): PDO
                 ? \Pdo\Mysql::ATTR_SSL_CA
                 : PDO::MYSQL_ATTR_SSL_CA;
         $options[$sslCaAttr] = $sslCa;
+    } elseif (str_ends_with(strtolower($host), '.db.enzonic.com')) {
+        // Enzonic zahteva TLS. Nastavitev Å¡ifer ga vklopi tudi brez lastne datoteke CA.
+        $sslCipherAttr = PHP_VERSION_ID >= 80500
+            ? \Pdo\Mysql::ATTR_SSL_CIPHER
+            : PDO::MYSQL_ATTR_SSL_CIPHER;
+        $sslVerifyAttr = PHP_VERSION_ID >= 80500
+            ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT
+            : PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT;
+        $options[$sslCipherAttr] = 'DEFAULT';
+        $options[$sslVerifyAttr] = true;
     }
     $pdo = new PDO($dsn, $user, $pass, $options);
     return $pdo;
