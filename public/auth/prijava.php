@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+ini_set('pcre.jit', '0');
+
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../src/helpers/auth.php';
 

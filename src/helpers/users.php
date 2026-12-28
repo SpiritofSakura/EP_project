@@ -1,6 +1,31 @@
 <?php
 declare(strict_types=1);
 
+if (!function_exists('mb_strlen')) {
+    function mb_strlen(string $string, ?string $encoding = null): int
+    {
+        $len = 0;
+        $bytes = strlen($string);
+        for ($i = 0; $i < $bytes; $i++) {
+            if ((ord($string[$i]) & 0xC0) !== 0x80) {
+                $len++;
+            }
+        }
+        return $len;
+    }
+}
+
+if (!function_exists('mb_strtolower')) {
+    function mb_strtolower(string $string, ?string $encoding = null): string
+    {
+        return strtr(strtolower($string), [
+            'Č' => 'č', 'Š' => 'š', 'Ž' => 'ž', 'Ć' => 'ć', 'Đ' => 'đ',
+            'Ä' => 'ä', 'Ö' => 'ö', 'Ü' => 'ü',
+        ]);
+    }
+}
+
+
 require_once __DIR__ . '/auth.php';
 
 const USER_SELECT_COLUMNS = 'id_uporabnika, id_vloge, ime, priimek, email, email_potrjen, aktiven';
