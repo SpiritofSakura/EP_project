@@ -41,7 +41,7 @@ if ( ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) === 'POST' ) {
                     'type' => 'success',
                     'text' => 'Osebni podatki so bili uspešno posodobljeni.',
                 ];
-                header( 'Location: profil.php' );
+                header( 'Location: profil.php', true, 303 );
                 exit;
             }
             $profileError = $result['error'] ?? 'Podatkov ni bilo mogoče shraniti.';
@@ -84,6 +84,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
 
     <h1>Moj profil in geslo</h1>
 
+    <div id="sporocilo-admin-profila" data-osvezi-dodatek>
     <?php if ( $flash !== null && isset( $flash['text'] ) ): ?>
         <?php $isSuccess = ( $flash['type'] ?? '' ) === 'success'; ?>
         <div role="status" style="background: <?= $isSuccess ? '#dcfce7' : '#fee2e2' ?>; color: <?= $isSuccess ? '#166534' : '#991b1b' ?>; border: 1px solid <?= $isSuccess ? '#bbf7d0' : '#fecaca' ?>; padding: .75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem;">
@@ -97,7 +98,9 @@ require __DIR__ . '/../../src/views/layout/header.php';
         </div>
     <?php endif; ?>
 
-    <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
+    </div>
+
+    <div id="osebni-podatki-admina" tabindex="-1" data-osvezi style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
         <h2 style="margin-top: 0; font-size: 1.15rem;">Urejanje osebnih podatkov</h2>
 
         <?php if ( $profileError !== null ): ?>
@@ -106,7 +109,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
             </div>
         <?php endif; ?>
 
-        <form method="post" action="profil.php">
+        <form method="post" action="profil.php" data-ajax>
             <input type="hidden" name="csrf_token" value="<?= e( csrf_token() ) ?>">
             <input type="hidden" name="action" value="update_profile">
 
@@ -133,7 +136,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
                 Prstni odtis certifikata: <code style="word-break: break-all;"><?= e( $certFingerprint ) ?></code>
             </p>
 
-            <button type="submit" style="padding: .65rem 1.25rem; cursor: pointer; font-weight: 600;">Shrani podatke</button>
+            <button type="submit" id="shrani-osebne-podatke" style="padding: .65rem 1.25rem; cursor: pointer; font-weight: 600;">Shrani podatke</button>
         </form>
     </div>
 

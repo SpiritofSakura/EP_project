@@ -72,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ];
         }
 
-        header('Location: profil.php');
+        header('Location: profil.php', true, 303);
         exit;
     }
 
@@ -175,7 +175,7 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
         <p class="empty-msg">Profila trenutno ni mogoče prikazati. Poskusite znova pozneje.</p>
     <?php else: ?>
         <div class="profile-grid">
-            <div class="profile-card">
+            <div class="profile-card" id="osebni-podatki-stranke" tabindex="-1" data-osvezi>
                 <h2>Osebni podatki in naslov za dostavo</h2>
 
                 <?php if ($profilUspeh !== null): ?>
@@ -196,7 +196,7 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                     </div>
                 <?php endif; ?>
 
-                <form method="post" action="profil.php" class="auth-form">
+                <form method="post" action="profil.php" class="auth-form" data-ajax>
                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                     <input type="hidden" name="akcija" value="posodobi_profil">
 

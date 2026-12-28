@@ -137,10 +137,12 @@ Skupni [JavaScript](../../public/assets/js/osvezi-vmesnik.js) prestreže povezav
 |---|---|
 | Javni katalog | Kategorije in razvrščanje artiklov |
 | Podrobnosti artikla in košarica | Dodajanje artikla, količina, odstranitev, praznjenje, skupni znesek in števec |
-| Stranka | Filter zgodovine naročil |
-| Prodajalec | Filtri artiklov in naročil, obdelava naročila ter aktivacija ali deaktivacija artiklov in računov strank |
-| Administrator | Iskanje in filtriranje prodajalcev ter sprememba aktivnosti računa |
+| Stranka | Filter zgodovine naročil ter shranjevanje osebnih podatkov in naslova |
+| Prodajalec | Filtri artiklov in naročil, obdelava naročila, sprememba aktivnosti artiklov in računov strank ter shranjevanje osebnih podatkov |
+| Administrator | Iskanje in filtriranje prodajalcev, sprememba aktivnosti računa ali certifikata ter shranjevanje osebnih podatkov |
 
-Prijava, oddaja naročila in prehodi med stranmi uporabljajo običajno navigacijo. Uporabniške račune deaktiviramo z obstoječim poljem `aktiven`, da ohranimo povezave z naročili. Označene povezave in obrazci delujejo tudi ob izklopljenem JavaScriptu.
+Prijava, sprememba gesla, oddaja naročila in prehodi med stranmi uporabljajo običajno navigacijo. Uporabniške račune deaktiviramo z obstoječim poljem `aktiven`, da ohranimo povezave z naročili. Označene povezave in obrazci delujejo tudi ob izklopljenem JavaScriptu.
+
+Če med nalaganjem izberem drug filter, JavaScript prekine prejšnje branje in prikaže zadnjo izbiro. Pri shranjevanju počaka na odgovor in z drugim klikom ne pošlje še iste zahteve. Če povezava odpove med shranjevanjem, moram pred ponovnim poskusom preveriti stanje, ker je strežnik spremembo morda že shranil.
 
 Za preizkus na testni bazi dodaj artikel v košarico, spremeni količino in preveri, ali se hkrati osvežita znesek in števec. Pri prodajalcu izberi **Aktivni**, deaktiviraj testni artikel in ga pod **Neaktivni** znova aktiviraj.

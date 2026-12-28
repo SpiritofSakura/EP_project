@@ -5,38 +5,61 @@
     if (!del) {
         return;
     }
+    document.documentElement.classList.add('ajax-vmesnik');
     const prijava = document.currentScript.dataset.prijava;
 
     const obvestilo = document.createElement('p');
     obvestilo.className = 'ajax-obvestilo';
     obvestilo.setAttribute('role', 'status');
     del.before(obvestilo);
-    let nalaganje = false;
+    let zahteva = null;
+    let shranjevanje = false;
+    let osveziPoShranitvi = false;
 
     async function osvezi(url, podatki = null, izZgodovine = false) {
-        nalaganje = true;
+        if (shranjevanje) {
+            // Ob vrnitvi v zgodovini počakamo, da se zapis na strežniku konča.
+            if (izZgodovine) {
+                osveziPoShranitvi = true;
+            }
+            return;
+        }
+
+        zahteva?.abort();
+        const trenutna = new AbortController();
+        zahteva = trenutna;
+        shranjevanje = podatki !== null;
         obvestilo.classList.remove('auth-error');
         obvestilo.textContent = podatki ? 'Shranjujem spremembo …' : 'Nalagam …';
         del.setAttribute('aria-busy', 'true');
+        const casovnik = window.setTimeout(() => trenutna.abort(), 15000);
 
         try {
             const odgovor = await fetch(url, {
                 method: podatki ? 'POST' : 'GET',
                 body: podatki,
+                cache: 'no-store',
+                signal: trenutna.signal,
                 headers: { 'X-Requested-With': 'XMLHttpRequest' }
             });
 
+            if (zahteva !== trenutna) {
+                return;
+            }
             if (odgovor.status === 401) {
                 window.location.assign(prijava);
                 return;
             }
 
-            // Tudi pri prepoznanem konfliktu naročila PHP izriše trenutno stanje.
-            if (!odgovor.ok && odgovor.status !== 409) {
+            // PHP lahko izriše tudi nedosegljiv artikel, konflikt ali napako obrazca.
+            if (!odgovor.ok && ![404, 409, 422].includes(odgovor.status)) {
                 throw new Error('Zahteva ni uspela.');
             }
 
             const html = await odgovor.text();
+            if (zahteva !== trenutna) {
+                return;
+            }
             const stran = new DOMParser().parseFromString(html, 'text/html');
             const noviDel = stran.getElementById(del.id);
             if (!noviDel) {
@@ -56,9 +79,7 @@
             del.replaceWith(noviDel);
             del = noviDel;
             document.title = stran.title;
-            obvestilo.textContent = odgovor.status === 409
-                ? 'Stanje se je medtem spremenilo.'
-                : (del.dataset.izpis || 'Prikaz je osvežen.');
+            obvestilo.textContent = del.dataset.izpis || (odgovor.ok ? 'Prikaz je osvežen.' : 'Preverite obvestilo na strani.');
 
             if (!podatki && !izZgodovine && url.href !== window.location.href) {
                 window.history.pushState(null, '', url);
@@ -68,6 +89,9 @@
                 (kontrola && !kontrola.disabled ? kontrola : del).focus({ preventScroll: true });
             }
         } catch (napaka) {
+            if (zahteva !== trenutna) {
+                return;
+            }
             if (izZgodovine) {
                 window.location.reload();
                 return;
@@ -76,21 +100,34 @@
             obvestilo.textContent = podatki
                 ? 'Spremembe ni mogoče preveriti. Osvežite stran in preverite stanje.'
                 : 'Prikaza ni mogoče osvežiti. Poskusite znova.';
+            // Po napaki naj izbirnik znova kaže razvrščanje obstoječega seznama.
+            for (const izbira of del.querySelectorAll('select[data-oddaj-ob-spremembi]')) {
+                const prejsnja = Array.from(izbira.options).find(moznost => moznost.defaultSelected);
+                if (prejsnja) {
+                    izbira.value = prejsnja.value;
+                }
+            }
         } finally {
-            del.removeAttribute('aria-busy');
-            nalaganje = false;
+            window.clearTimeout(casovnik);
+            if (zahteva === trenutna) {
+                zahteva = null;
+                shranjevanje = false;
+                del.removeAttribute('aria-busy');
+                if (osveziPoShranitvi) {
+                    osveziPoShranitvi = false;
+                    osvezi(new URL(window.location.href), null, true);
+                }
+            }
         }
     }
 
     document.addEventListener('click', (dogodek) => {
         const povezava = dogodek.target.closest('a[data-ajax]');
-        if (!povezava || dogodek.defaultPrevented || dogodek.ctrlKey || dogodek.metaKey || dogodek.shiftKey || dogodek.altKey) {
+        if (!povezava || dogodek.defaultPrevented || dogodek.button !== 0 || dogodek.ctrlKey || dogodek.metaKey || dogodek.shiftKey || dogodek.altKey) {
             return;
         }
         dogodek.preventDefault();
-        if (!nalaganje) {
-            osvezi(new URL(povezava.href));
-        }
+        osvezi(new URL(povezava.href));
     });
 
     document.addEventListener('submit', (dogodek) => {
@@ -99,10 +136,6 @@
             return;
         }
         dogodek.preventDefault();
-        if (nalaganje) {
-            return;
-        }
-
         const podatki = new FormData(obrazec);
         const gumb = dogodek.submitter;
         if (gumb?.name) {
@@ -127,10 +160,6 @@
     });
 
     window.addEventListener('popstate', () => {
-        if (nalaganje) {
-            window.location.reload();
-        } else {
-            osvezi(new URL(window.location.href), null, true);
-        }
+        osvezi(new URL(window.location.href), null, true);
     });
 })();

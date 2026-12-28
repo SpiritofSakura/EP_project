@@ -155,9 +155,7 @@ require_once __DIR__ . '/../src/views/layout/header.php';
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <noscript>
-                    <button type="submit" class="btn-details">Uporabi</button>
-                </noscript>
+                <button type="submit" class="btn-details sort-submit">Uporabi</button>
             </form>
         <?php endif; ?>
     </div>

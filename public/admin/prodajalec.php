@@ -305,6 +305,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
     </div>
 
     <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; background: #fff;">
+        <div id="seznam-certifikatov" data-osvezi-dodatek>
         <h2 style="margin-top: 0; font-size: 1.15rem;">Certifikati X.509 (<?= count( $certificates ) ?>)</h2>
 
         <?php if ( $certError !== null ): ?>
@@ -347,12 +348,12 @@ require __DIR__ . '/../../src/views/layout/header.php';
                                     <?php endif; ?>
                                 </td>
                                 <td style="padding: .65rem .75rem; white-space: nowrap;">
-                                    <form method="post" action="prodajalec.php?id=<?= $sellerId ?>" style="margin: 0;">
+                                    <form method="post" action="prodajalec.php?id=<?= $sellerId ?>" data-ajax style="margin: 0;">
                                         <input type="hidden" name="csrf_token" value="<?= e( csrf_token() ) ?>">
                                         <input type="hidden" name="action" value="set_cert_active">
                                         <input type="hidden" name="id_certifikata" value="<?= $certId ?>">
                                         <input type="hidden" name="active" value="<?= $certActive ? '0' : '1' ?>">
-                                        <button type="submit" style="padding: .35rem .7rem; border: 1px solid <?= $certActive ? '#fecaca' : '#bbf7d0' ?>; background: <?= $certActive ? '#fef2f2' : '#f0fdf4' ?>; color: <?= $certActive ? '#991b1b' : '#166534' ?>; border-radius: 5px; cursor: pointer; font-size: .85rem; font-weight: 600;">
+                                        <button type="submit" id="certifikat-<?= $certId ?>" style="padding: .35rem .7rem; border: 1px solid <?= $certActive ? '#fecaca' : '#bbf7d0' ?>; background: <?= $certActive ? '#fef2f2' : '#f0fdf4' ?>; color: <?= $certActive ? '#991b1b' : '#166534' ?>; border-radius: 5px; cursor: pointer; font-size: .85rem; font-weight: 600;">
                                             <?= $certActive ? 'Deaktiviraj' : 'Aktiviraj' ?>
                                         </button>
                                     </form>
@@ -363,6 +364,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
                 </table>
             </div>
         <?php endif; ?>
+        </div>
 
         <form method="post" action="prodajalec.php?id=<?= $sellerId ?>" style="border-top: 1px solid #e2e8f0; padding-top: 1rem;">
             <input type="hidden" name="csrf_token" value="<?= e( csrf_token() ) ?>">

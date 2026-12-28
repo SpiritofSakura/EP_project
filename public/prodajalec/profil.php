@@ -43,11 +43,13 @@ require __DIR__ . '/../../src/views/layout/header.php';
 
 <section class="seller-catalog seller-edit">
     <h1 class="page-title">Moj profil</h1>
-    <?php if ($obvestilo): ?>
-        <p class="auth-success" role="status"><?= e($obvestilo) ?></p>
-    <?php endif; ?>
+    <div id="sporocilo-profila" data-osvezi-dodatek>
+        <?php if ($obvestilo): ?>
+            <p class="auth-success" role="status"><?= e($obvestilo) ?></p>
+        <?php endif; ?>
+    </div>
 
-    <form method="post" class="auth-card auth-form">
+    <form method="post" class="auth-card auth-form" id="osebni-podatki-prodajalca" tabindex="-1" data-osvezi data-ajax>
         <h2>Osebni podatki</h2>
         <?php if ($napaka && $obrazec === 'podatki'): ?>
             <p class="auth-error" role="alert"><?= e($napaka) ?></p>
@@ -55,7 +57,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
         <input type="hidden" name="obrazec" value="podatki">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <?php require __DIR__ . '/../../src/views/prodajalec/osebni-podatki.php'; ?>
-        <button class="btn-details btn-submit">Shrani podatke</button>
+        <button class="btn-details btn-submit" id="shrani-osebne-podatke">Shrani podatke</button>
     </form>
 
     <form method="post" class="auth-card auth-form">

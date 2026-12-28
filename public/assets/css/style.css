@@ -1042,6 +1042,10 @@ button.nav-cta {
     margin-bottom: 0.75rem;
 }
 
+.ajax-vmesnik .sort-submit {
+    display: none;
+}
+
 .qty-btn.qty-save {
     width: auto;
     padding: 0 0.5rem;
