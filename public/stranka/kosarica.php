@@ -7,41 +7,36 @@ require_once __DIR__ . '/../../src/helpers/users.php';
 
 $pdo = db();
 $customer = require_role($pdo, [ROLE_STRANKA]);
-$idUporabnika = (int) $customer['id_uporabnika'];
+$idUporabnika = (int)$customer['id_uporabnika'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $csrf = $_POST['csrf_token'] ?? null;
-    if (!csrf_verify(is_string($csrf) ? $csrf : null)) {
+    $csrf =$_POST['csrf_token'] ?? null;
+    if (!csrf_verify(is_string($csrf) ?$csrf : null)) {
         auth_deny_access(403, 'Neveljaven varnostni žeton obrazca.');
     }
 
     $akcija = (string) ($_POST['akcija'] ?? 'dodaj');
 
     $idRaw = trim((string) ($_POST['id_artikla'] ?? ''));
-    $idArtikla = ($idRaw !== '' && ctype_digit($idRaw)) ? (int) $idRaw : 0;
+    $idArtikla = ($idRaw !== '' && ctype_digit($idRaw)) ? (int)$idRaw : 0;
 
     $kolicinaRaw = trim((string) ($_POST['kolicina'] ?? ''));
-    $kolicina = ($kolicinaRaw !== '' && ctype_digit($kolicinaRaw)) ? (int) $kolicinaRaw : null;
+    $kolicina = ($kolicinaRaw !== '' && ctype_digit($kolicinaRaw)) ? (int)$kolicinaRaw : null;
 
     if ($akcija === 'izprazni') {
         try {
-            $stmt = $pdo->prepare('
+            $stmt =$pdo->prepare('
                 DELETE FROM kosarica
                 WHERE id_uporabnika = :id_uporabnika
             ');
-            $stmt->execute([':id_uporabnika' => $idUporabnika]);
+            $stmt->execute([':id_uporabnika' =>$idUporabnika]);
         } catch (PDOException $e) {
             error_log('Napaka pri praznjenju košarice: ' . $e->getMessage());
         }
     } elseif ($idArtikla > 0) {
         if ($akcija === 'odstrani') {
             try {
-                $stmt = $pdo->prepare('
-                    DELETE FROM kosarica
-                    WHERE id_uporabnika = :id_uporabnika
-                      AND id_artikla = :id_artikla
-                ');
-                $stmt->execute([
+                $stmt = $pdo->prepare(' DELETE FROM kosarica WHERE id_uporabnika = :id_uporabnika AND id_artikla = :id_artikla ');$stmt->execute([
                     ':id_uporabnika' => $idUporabnika,
                     ':id_artikla' => $idArtikla,
                 ]);
@@ -51,28 +46,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif ($akcija === 'posodobi') {
             if ($kolicina !== null) {
                 try {
-                    if ($kolicina <= 0) {
-                        $stmt = $pdo->prepare('
-                            DELETE FROM kosarica
-                            WHERE id_uporabnika = :id_uporabnika
-                              AND id_artikla = :id_artikla
-                        ');
-                        $stmt->execute([
+                    if ($kolicina <= 0) {$stmt = $pdo->prepare(' DELETE FROM kosarica WHERE id_uporabnika = :id_uporabnika AND id_artikla = :id_artikla ');$stmt->execute([
                             ':id_uporabnika' => $idUporabnika,
                             ':id_artikla' => $idArtikla,
                         ]);
                     } else {
-                        $stmt = $pdo->prepare('
-                            UPDATE kosarica k
-                            INNER JOIN artikel a ON a.id_artikla = k.id_artikla
-                            SET k.kolicina = :kolicina
-                            WHERE k.id_uporabnika = :id_uporabnika
-                              AND k.id_artikla = :id_artikla
-                              AND a.aktiven = 1
-                        ');
-                        $stmt->execute([
-                            ':kolicina' => min($kolicina, 99),
-                            ':id_uporabnika' => $idUporabnika,
+                        $stmt = $pdo->prepare(' UPDATE kosarica k INNER JOIN artikel a ON a.id_artikla = k.id_artikla SET k.kolicina = :kolicina WHERE k.id_uporabnika = :id_uporabnika AND k.id_artikla = :id_artikla AND a.aktiven = 1 ');$stmt->execute([
+                            ':kolicina' => min($kolicina, 99), ':id_uporabnika' =>$idUporabnika,
                             ':id_artikla' => $idArtikla,
                         ]);
                     }
@@ -81,25 +61,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($akcija === 'dodaj') {
-            $dodanaKolicina = min(($kolicina !== null && $kolicina > 0) ? $kolicina : 1, 99);
+            $dodanaKolicina = min(($kolicina !== null && $kolicina > 0) ?$kolicina : 1, 99);
 
             try {
-                $stmt = $pdo->prepare('
+                $stmt =$pdo->prepare('
                     SELECT id_artikla
                     FROM artikel
                     WHERE id_artikla = :id
                       AND aktiven = 1
                     LIMIT 1
                 ');
-                $stmt->execute([':id' => $idArtikla]);
+                $stmt->execute([':id' =>$idArtikla]);
 
-                if ($stmt->fetchColumn() !== false) {
-                    $stmtInsert = $pdo->prepare('
-                        INSERT INTO kosarica (id_uporabnika, id_artikla, kolicina)
-                        VALUES (:id_uporabnika, :id_artikla, :kolicina)
-                        ON DUPLICATE KEY UPDATE kolicina = LEAST(kolicina + :dodaj, 99)
-                    ');
-                    $stmtInsert->execute([
+                if ($stmt->fetchColumn() !== false) {$stmtInsert = $pdo->prepare(' INSERT INTO kosarica (id_uporabnika, id_artikla, kolicina) VALUES (:id_uporabnika, :id_artikla, :kolicina) ON DUPLICATE KEY UPDATE kolicina = LEAST(kolicina + :dodaj, 99) ');$stmtInsert->execute([
                         ':id_uporabnika' => $idUporabnika,
                         ':id_artikla' => $idArtikla,
                         ':kolicina' => $dodanaKolicina,
@@ -109,8 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['kosarica_sporocilo'] = 'Ta izdelek trenutno ni na voljo.';
                 }
             } catch (PDOException $e) {
-                error_log('Napaka pri dodajanju v košarico: ' . $e->getMessage());
-                $_SESSION['kosarica_sporocilo'] = 'Izdelka trenutno ni bilo mogoče dodati.';
+                error_log('Napaka pri dodajanju v košarico: ' . $e->getMessage());$_SESSION['kosarica_sporocilo'] = 'Izdelka trenutno ni bilo mogoče dodati.';
             }
 
             header('Location: ../artikel.php?id=' . $idArtikla);
@@ -122,39 +95,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-$postavke = [];
-$skupaj = 0.0;
+$postavke = [];$skupaj = 0.0;
 $napakaBaze = false;
 
 try {
-    
-    $stmtCleanup = $pdo->prepare('
+    $stmtCleanup =$pdo->prepare('
         DELETE k
         FROM kosarica k
         INNER JOIN artikel a ON a.id_artikla = k.id_artikla
         WHERE k.id_uporabnika = :id_uporabnika
           AND a.aktiven = 0
     ');
-    $stmtCleanup->execute([':id_uporabnika' => $idUporabnika]);
+    $stmtCleanup->execute([':id_uporabnika' =>$idUporabnika]);
 
-    $stmt = $pdo->prepare('
-        SELECT k.id_artikla, k.kolicina, a.naziv, a.cena
+    $stmt =$pdo->prepare('
+        SELECT
+            k.id_artikla,
+            k.kolicina,
+            a.naziv,
+            a.cena,
+            (SELECT s.id_slike
+             FROM slika_artikla s
+             WHERE s.id_artikla = a.id_artikla
+             ORDER BY s.glavna DESC, s.id_slike ASC
+             LIMIT 1) AS id_slike
         FROM kosarica k
         INNER JOIN artikel a ON a.id_artikla = k.id_artikla
         WHERE k.id_uporabnika = :id_uporabnika
           AND a.aktiven = 1
         ORDER BY a.naziv ASC
     ');
-    $stmt->execute([':id_uporabnika' => $idUporabnika]);
-    $vrstice = $stmt->fetchAll(PDO::FETCH_OBJ);
+    $stmt->execute([':id_uporabnika' =>$idUporabnika]);
+    $vrstice =$stmt->fetchAll(PDO::FETCH_OBJ);
 
-    foreach ($vrstice as $v) {
-        $id = (int) $v->id_artikla;
-        $kolicina = max(1, (int) $v->kolicina);
-        $cena = (float) $v->cena;
+    foreach ($vrstice as$v) {
+        $id = (int)$v->id_artikla;
+        $kolicina = max(1, (int)$v->kolicina);
+        $cena = (float)$v->cena;
         $vmesnaVsota = $cena * $kolicina;
 
-        $skupaj += $vmesnaVsota;
+        $skupaj +=$vmesnaVsota;
 
         $postavke[] = [
             'id_artikla' => $id,
@@ -162,11 +142,11 @@ try {
             'cena' => $cena,
             'kolicina' => $kolicina,
             'vmesna_vsota' => $vmesnaVsota,
+            'id_slike' => $v->id_slike !== null ? (int) $v->id_slike : null,
         ];
     }
 } catch (PDOException $e) {
-    error_log('Napaka pri branju košarice: ' . $e->getMessage());
-    $napakaBaze = true;
+    error_log('Napaka pri branju košarice: ' . $e->getMessage());$napakaBaze = true;
 }
 
 $pageTitle = 'Košarica – TMG power';
@@ -196,12 +176,24 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ($postavke as $p): ?>
+                    <?php foreach ($postavke as$p): ?>
                         <tr>
                             <td>
-                                <a href="../artikel.php?id=<?= $p['id_artikla'] ?>">
-                                    <?= e($p['naziv']) ?>
-                                </a>
+                                <div class="cart-item">
+                                    <?php if ($p['id_slike'] !== null): ?>
+                                        <a href="../artikel.php?id=<?= $p['id_artikla'] ?>">
+                                            <img src="../slika.php?id=<?= $p['id_slike'] ?>"
+                                                 alt="<?= e($p['naziv']) ?>"
+                                                 class="cart-item-img">
+                                        </a>
+                                    <?php else: ?>
+                                        <div class="cart-item-img-placeholder">Brez slike</div>
+                                    <?php endif; ?>
+
+                                    <a href="../artikel.php?id=<?= $p['id_artikla'] ?>" class="cart-item-name">
+                                        <?= e($p['naziv']) ?>
+                                    </a>
+                                </div>
                             </td>
                             <td><?= number_format($p['cena'], 2, ',', '.') ?> €</td>
                             <td>

@@ -9,7 +9,6 @@ final class BlagajnaException extends RuntimeException
 {
 }
 
-
 function blagajna_cart_hash(array $postavke): string
 {
     $deli = [];
@@ -64,7 +63,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     try {
         $novoIdNarocila = user_run_in_transaction($pdo, static function (PDO $tx) use ($idUporabnika, $prikazaniHash): int {
-            
             $stmtUser = $tx->prepare('
                 SELECT id_uporabnika
                 FROM uporabnik
@@ -82,7 +80,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new BlagajnaException('Račun stranke ni aktiven.');
             }
 
-            
             $stmtNaslov = $tx->prepare('
                 SELECT ns.id_uporabnika
                 FROM naslov_stranke ns
@@ -96,7 +93,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new BlagajnaException('Pred oddajo naročila morate v profilu dopolniti naslov za dostavo.');
             }
 
-            
             $stmtCart = $tx->prepare('
                 SELECT k.id_artikla, k.kolicina, a.naziv, a.cena, a.aktiven
                 FROM kosarica k
@@ -192,7 +188,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
-
 $napakaSporocilo = null;
 if (isset($_SESSION['blagajna_napaka']) && is_string($_SESSION['blagajna_napaka'])) {
     $napakaSporocilo = $_SESSION['blagajna_napaka'];
@@ -219,7 +214,6 @@ $kosaricaHash = '';
 
 try {
     if ($uspehNarociloId !== null && $uspehNarociloId > 0) {
-        
         $stmtNarocilo = $pdo->prepare('
             SELECT id_narocila, datum, status
             FROM narocilo
@@ -237,7 +231,16 @@ try {
             $potrjenoNarocilo = $najdeno;
 
             $stmtPostavke = $pdo->prepare('
-                SELECT pn.id_artikla, pn.kolicina, pn.cena_ob_nakupu, a.naziv
+                SELECT
+                    pn.id_artikla,
+                    pn.kolicina,
+                    pn.cena_ob_nakupu,
+                    a.naziv,
+                    (SELECT s.id_slike
+                     FROM slika_artikla s
+                     WHERE s.id_artikla = a.id_artikla
+                     ORDER BY s.glavna DESC, s.id_slike ASC
+                     LIMIT 1) AS id_slike
                 FROM postavka_narocila pn
                 INNER JOIN artikel a ON a.id_artikla = pn.id_artikla
                 WHERE pn.id_narocila = :id_narocila
@@ -258,13 +261,13 @@ try {
                     'kolicina' => $kolicina,
                     'cena_centi' => $cenaCenti,
                     'vmesna_centi' => $vmesnaCenti,
+                    'id_slike' => $v['id_slike'] !== null ? (int) $v['id_slike'] : null,
                 ];
             }
         }
     }
 
     if ($potrjenoNarocilo === null) {
-       
         $stmtCleanup = $pdo->prepare('
             DELETE k
             FROM kosarica k
@@ -297,7 +300,16 @@ try {
         $podatkiStranke = $strankaRow !== false ? $strankaRow : null;
 
         $stmt = $pdo->prepare('
-            SELECT k.id_artikla, k.kolicina, a.naziv, a.cena
+            SELECT
+                k.id_artikla,
+                k.kolicina,
+                a.naziv,
+                a.cena,
+                (SELECT s.id_slike
+                 FROM slika_artikla s
+                 WHERE s.id_artikla = a.id_artikla
+                 ORDER BY s.glavna DESC, s.id_slike ASC
+                 LIMIT 1) AS id_slike
             FROM kosarica k
             INNER JOIN artikel a ON a.id_artikla = k.id_artikla
             WHERE k.id_uporabnika = :id_uporabnika
@@ -321,6 +333,7 @@ try {
                 'cena_centi' => $cenaCenti,
                 'kolicina' => $kolicina,
                 'vmesna_centi' => $vmesnaCenti,
+                'id_slike' => $v['id_slike'] !== null ? (int) $v['id_slike'] : null,
             ];
         }
 
@@ -379,7 +392,19 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                 <tbody>
                     <?php foreach ($potrjenePostavke as $p): ?>
                         <tr>
-                            <td><?= e($p['naziv']) ?></td>
+                            <td>
+                                <div class="cart-item">
+                                    <?php if ($p['id_slike'] !== null): ?>
+                                        <img src="../slika.php?id=<?= $p['id_slike'] ?>"
+                                             alt="<?= e($p['naziv']) ?>"
+                                             class="cart-item-img">
+                                    <?php else: ?>
+                                        <div class="cart-item-img-placeholder">Brez slike</div>
+                                    <?php endif; ?>
+
+                                    <span class="cart-item-name"><?= e($p['naziv']) ?></span>
+                                </div>
+                            </td>
                             <td><?= blagajna_format_eur($p['cena_centi']) ?></td>
                             <td><?= $p['kolicina'] ?></td>
                             <td><strong><?= blagajna_format_eur($p['vmesna_centi']) ?></strong></td>
@@ -449,9 +474,21 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                         <?php foreach ($postavke as $p): ?>
                             <tr>
                                 <td>
-                                    <a href="../artikel.php?id=<?= $p['id_artikla'] ?>">
-                                        <?= e($p['naziv']) ?>
-                                    </a>
+                                    <div class="cart-item">
+                                        <?php if ($p['id_slike'] !== null): ?>
+                                            <a href="../artikel.php?id=<?= $p['id_artikla'] ?>">
+                                                <img src="../slika.php?id=<?= $p['id_slike'] ?>"
+                                                     alt="<?= e($p['naziv']) ?>"
+                                                     class="cart-item-img">
+                                            </a>
+                                        <?php else: ?>
+                                            <div class="cart-item-img-placeholder">Brez slike</div>
+                                        <?php endif; ?>
+
+                                        <a href="../artikel.php?id=<?= $p['id_artikla'] ?>" class="cart-item-name">
+                                            <?= e($p['naziv']) ?>
+                                        </a>
+                                    </div>
                                 </td>
                                 <td><?= blagajna_format_eur($p['cena_centi']) ?></td>
                                 <td><?= $p['kolicina'] ?></td>
