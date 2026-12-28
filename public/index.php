@@ -2,62 +2,208 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../src/helpers/auth.php';
 
-$artikli = [];
-$napakaBaze = false;
+$pdo = db();
+
+$dovoljeniSorti = [
+    'privzeto' => [
+        'oznaka' => 'Privzeto',
+        'sql' => 'a.id_artikla ASC',
+    ],
+    'cena_asc' => [
+        'oznaka' => 'Cena: naraščajoče',
+        'sql' => 'a.cena ASC, a.id_artikla ASC',
+    ],
+    'cena_desc' => [
+        'oznaka' => 'Cena: padajoče',
+        'sql' => 'a.cena DESC, a.id_artikla ASC',
+    ],
+    'naziv_asc' => [
+        'oznaka' => 'Naziv: A–Ž',
+        'sql' => 'a.naziv ASC, a.id_artikla ASC',
+    ],
+];
+
+$sortKey = 'privzeto';
+if (isset($_GET['sort']) && is_string($_GET['sort'])) {
+    $kandidatSort = trim($_GET['sort']);
+    if (array_key_exists($kandidatSort,$dovoljeniSorti)) {
+        $sortKey =$kandidatSort;
+    }
+}
+$orderBySql = $dovoljeniSorti[$sortKey]['sql'];
+
+$jeFilterKategorije = array_key_exists('kategorija',$_GET)
+    && is_string($_GET['kategorija'])
+    && trim($_GET['kategorija']) !== '';
+
+$izbranaKategorija = null;
+$kategorijaNiNajdena = false;
+$podkategorijeIzbrane = [];
+$artikli = [];$napakaBaze = false;
 
 try {
-    $sql = '
-        SELECT a.id_artikla, a.naziv, a.opis, a.cena,
-            ( SELECT s.id_slike
-              FROM slika_artikla s
-              WHERE s.id_artikla = a.id_artikla
-              ORDER BY s.glavna DESC, s.id_slike ASC
-              LIMIT 1
-            ) AS id_slike
-        FROM artikel a
-        WHERE a.aktiven = 1
-        ORDER BY a.id_artikla ASC
-    ';
-    $artikli = db()->query($sql)->fetchAll(PDO::FETCH_OBJ);
+    if ($jeFilterKategorije) {$katRaw = trim((string) $_GET['kategorija']);$idKategorije = ctype_digit($katRaw) ? (int)$katRaw : 0;
+
+        if ($idKategorije <= 0) {
+            http_response_code(404);
+            $kategorijaNiNajdena = true;
+        } else {
+            $stmtKat =$pdo->prepare('
+                SELECT
+                    k.id_kategorije,
+                    k.naziv,
+                    k.id_nadkategorije,
+                    nk.naziv AS naziv_nadkategorije
+                FROM kategorija k
+                LEFT JOIN kategorija nk ON nk.id_kategorije = k.id_nadkategorije
+                WHERE k.id_kategorije = :id
+                LIMIT 1
+            ');
+            $stmtKat->execute([':id' =>$idKategorije]);
+            $najdenaKat =$stmtKat->fetch(PDO::FETCH_ASSOC);
+
+            if ($najdenaKat === false) {
+                http_response_code(404);
+                $kategorijaNiNajdena = true;
+            } else {
+                $izbranaKategorija =$najdenaKat;
+
+                if ($izbranaKategorija['id_nadkategorije'] === null) {
+                    $stmtPod =$pdo->prepare('
+                        SELECT id_kategorije, naziv
+                        FROM kategorija
+                        WHERE id_nadkategorije = :id_nad
+                        ORDER BY id_kategorije ASC
+                    ');
+                    $stmtPod->execute([':id_nad' =>$idKategorije]);
+                    $podkategorijeIzbrane =$stmtPod->fetchAll(PDO::FETCH_ASSOC);
+                }
+            }
+        }
+    }
+
+    if (!$kategorijaNiNajdena) {$sql = '
+            SELECT a.id_artikla, a.naziv, a.opis, a.cena,
+                (SELECT s.id_slike
+                 FROM slika_artikla s
+                 WHERE s.id_artikla = a.id_artikla
+                 ORDER BY s.glavna DESC, s.id_slike ASC
+                 LIMIT 1) AS id_slike
+            FROM artikel a
+            INNER JOIN kategorija k ON k.id_kategorije = a.id_kategorije
+            WHERE a.aktiven = 1
+        ';
+        $params = [];
+
+        if ($izbranaKategorija !== null) {$idKat = (int) $izbranaKategorija['id_kategorije'];$sql .= ' AND (a.id_kategorije = :kat_id_1 OR k.id_nadkategorije = :kat_id_2)';
+            $params[':kat_id_1'] =$idKat;
+            $params[':kat_id_2'] =$idKat;
+        }
+
+        $sql .= ' ORDER BY ' .$orderBySql;
+
+        $stmtArtikli = $pdo->prepare($sql);
+        $stmtArtikli->execute($params);
+        $artikli =$stmtArtikli->fetchAll(PDO::FETCH_OBJ);
+    }
 } catch (PDOException $e) {
-    error_log('Napaka pri branju artiklov: ' . $e->getMessage());
-    $napakaBaze = true;
+    error_log('Napaka pri branju artiklov: ' . $e->getMessage());$napakaBaze = true;
 }
 
-$pageTitle = 'TMG power – Fitnes trgovina';
+$naslovStrani =$izbranaKategorija !== null
+    ? (string) $izbranaKategorija['naziv']
+    : 'Naši izdelki';
+
+$pageTitle =$izbranaKategorija !== null
+    ? $naslovStrani . ' – TMG power'
+    : 'TMG power – Fitnes trgovina';
+
 require_once __DIR__ . '/../src/views/layout/header.php';
 ?>
 
 <section class="catalog-section">
-    <h1 class="page-title">Naši izdelki</h1>
+    <?php if ($izbranaKategorija !== null): ?>
+        <nav class="catalog-breadcrumb" aria-label="Pot kategorij">
+            <a href="index.php">Vsi izdelki</a>
+            <?php if ($izbranaKategorija['id_nadkategorije'] !== null): ?>
+                <span>/</span>
+                <a href="index.php?kategorija=<?= (int) $izbranaKategorija['id_nadkategorije'] ?>">
+                    <?= e((string) $izbranaKategorija['naziv_nadkategorije']) ?>
+                </a>
+            <?php endif; ?>
+            <span>/</span>
+            <span><?= e((string) $izbranaKategorija['naziv']) ?></span>
+        </nav>
+    <?php endif; ?>
+
+    <div class="catalog-toolbar">
+        <h1 class="page-title"><?= e($naslovStrani) ?></h1>
+
+        <?php if (!$napakaBaze && !$kategorijaNiNajdena): ?>
+            <form method="get" action="index.php" class="sort-form">
+                <?php if ($izbranaKategorija !== null): ?>
+                    <input type="hidden" name="kategorija" value="<?= (int) $izbranaKategorija['id_kategorije'] ?>">
+                <?php endif; ?>
+                <label for="catalog-sort">Razvrsti:</label>
+                <select id="catalog-sort" name="sort" class="sort-select" onchange="this.form.submit()">
+                    <?php foreach ($dovoljeniSorti as $kljuc =>$moznost): ?>
+                        <option value="<?= e($kljuc) ?>" <?= $sortKey ===$kljuc ? 'selected' : '' ?>>
+                            <?= e($moznost['oznaka']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <noscript>
+                    <button type="submit" class="btn-details">Uporabi</button>
+                </noscript>
+            </form>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($podkategorijeIzbrane !== []): ?>
+        <div class="subcat-chips">
+            <?php foreach ($podkategorijeIzbrane as$pod): ?>
+                <?php
+                $podUrl = 'index.php?kategorija=' . (int) $pod['id_kategorije'];
+                if ($sortKey !== 'privzeto') {
+                    $podUrl .= '&sort=' . urlencode($sortKey);
+                }
+                ?>
+                <a href="<?= e($podUrl) ?>" class="subcat-chip"><?= e((string) $pod['naziv']) ?></a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
 
     <?php if ($napakaBaze): ?>
         <p class="empty-msg">Artiklov trenutno ni mogoče naložiti. Poskusite znova pozneje.</p>
+    <?php elseif ($kategorijaNiNajdena): ?>
+        <p class="empty-msg">
+            Izbrana kategorija ne obstaja. <a href="index.php">Prikaži vse izdelke</a>.
+        </p>
     <?php elseif (empty($artikli)): ?>
-        <p class="empty-msg">Trenutno ni aktivnih artiklov.</p>
+        <p class="empty-msg">V tej kategoriji trenutno ni aktivnih artiklov.</p>
     <?php else: ?>
         <div class="product-grid">
-            <?php foreach ($artikli as $artikel): ?>
-                <article class="product-card">
+            <?php foreach ($artikli as$artikel): ?>
+                <a href="artikel.php?id=<?= (int) $artikel->id_artikla ?>" class="product-card">
                     <?php if ($artikel->id_slike !== null): ?>
                         <img src="slika.php?id=<?= (int) $artikel->id_slike ?>"
-                             alt="<?= htmlspecialchars((string) $artikel->naziv, ENT_QUOTES, 'UTF-8') ?>"
+                             alt="<?= e((string) $artikel->naziv) ?>"
                              class="product-img">
                     <?php else: ?>
                         <div class="product-img-placeholder">Slika artikla</div>
                     <?php endif; ?>
 
                     <div class="product-body">
-                        <h2><?= htmlspecialchars((string) $artikel->naziv, ENT_QUOTES, 'UTF-8') ?></h2>
-                        <p class="product-desc"><?= htmlspecialchars((string) ($artikel->opis ?? ''), ENT_QUOTES, 'UTF-8') ?></p>
+                        <h2><?= e((string) $artikel->naziv) ?></h2>
+                        <p class="product-desc"><?= e((string) ($artikel->opis ?? '')) ?></p>
 
                         <div class="product-footer">
                             <strong class="product-price"><?= number_format((float) $artikel->cena, 2, ',', '.') ?> €</strong>
-                            <a href="artikel.php?id=<?= (int) $artikel->id_artikla ?>" class="btn-details">Podrobnosti</a>
                         </div>
                     </div>
-                </article>
+                </a>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>

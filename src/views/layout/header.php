@@ -1,6 +1,10 @@
 <?php
+declare(strict_types=1);
 
-$pageTitle = $pageTitle ?? 'TMG power - EP Ftines';
+require_once __DIR__ . '/../../helpers/auth.php';
+require_once __DIR__ . '/../../../config/db.php';
+
+$pageTitle = $pageTitle ?? 'TMG power – EP Fitnes';
 
 if (!isset($baseUrl)) {
     $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
@@ -8,43 +12,112 @@ if (!isset($baseUrl)) {
     $baseUrl = ($publicPos !== false) ? substr($scriptName, 0, $publicPos + 7) : '';
 }
 
-if(session_status() === PHP_SESSION_NONE){
+if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
 $vloga = isset($_SESSION['id_uporabnika'], $_SESSION['id_vloge'])
     ? (int) $_SESSION['id_vloge']
     : null; // 1=admin, 2=prodajalec, 3=stranka, null=gost
-$escBaseUrl = htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8');
+$escBaseUrl = e($baseUrl);
 
 $stVKosarici = 0;
-if ($vloga === 3 && isset($_SESSION['id_uporabnika'])) {
-    require_once __DIR__ . '/../../../config/db.php';
-    try {
-        $stmtKosarica = db()->prepare('
+$imeUporabnika = trim((string) ($_SESSION['ime'] ?? ''));
+
+$navNadkategorije = [];
+$navPodkategorije = [];
+$navKatToParent = [];
+
+try {
+    $headerPdo = db();
+
+    if ($vloga === ROLE_STRANKA && isset($_SESSION['id_uporabnika'])) {
+        $idPrijavljenega = (int) $_SESSION['id_uporabnika'];
+
+        $stmtKosarica = $headerPdo->prepare('
             SELECT COALESCE(SUM(k.kolicina), 0)
             FROM kosarica k
             INNER JOIN artikel a ON a.id_artikla = k.id_artikla
             WHERE k.id_uporabnika = :id_uporabnika
               AND a.aktiven = 1
         ');
-        $stmtKosarica->execute([':id_uporabnika' => (int) $_SESSION['id_uporabnika']]);
+        $stmtKosarica->execute([':id_uporabnika' => $idPrijavljenega]);
         $stVKosarici = (int) $stmtKosarica->fetchColumn();
-    } catch (PDOException $e) {
-        error_log('Napaka pri štetju košarice v glavi: ' . $e->getMessage());
-        $stVKosarici = 0;
+
+        if ($imeUporabnika === '') {
+            $stmtIme = $headerPdo->prepare('
+                SELECT ime
+                FROM uporabnik
+                WHERE id_uporabnika = :id_uporabnika
+                LIMIT 1
+            ');
+            $stmtIme->execute([':id_uporabnika' => $idPrijavljenega]);
+            $najdenoIme = $stmtIme->fetchColumn();
+            if (is_string($najdenoIme)) {
+                $imeUporabnika = trim($najdenoIme);
+            }
+        }
     }
+
+    $navRows = $headerPdo->query('
+        SELECT
+            k.id_kategorije,
+            k.naziv,
+            k.id_nadkategorije,
+            (SELECT COUNT(*)
+             FROM artikel a
+             WHERE a.id_kategorije = k.id_kategorije
+               AND a.aktiven = 1) AS st_artiklov
+        FROM kategorija k
+        ORDER BY k.id_kategorije ASC
+    ')->fetchAll(PDO::FETCH_ASSOC);
+
+    foreach ($navRows as $navRow) {
+        $navId = (int) $navRow['id_kategorije'];
+        $navParent = $navRow['id_nadkategorije'] !== null ? (int) $navRow['id_nadkategorije'] : null;
+
+        if ($navParent === null) {
+            // "Nerazvrščeno" (id = 1) skrijemo, če nima aktivnih artiklov.
+            if ($navId === 1 && (int) $navRow['st_artiklov'] === 0) {
+                continue;
+            }
+            $navNadkategorije[$navId] = [
+                'id_kategorije' => $navId,
+                'naziv' => (string) $navRow['naziv'],
+            ];
+            $navKatToParent[$navId] = $navId;
+        } else {
+            $navPodkategorije[$navParent][] = [
+                'id_kategorije' => $navId,
+                'naziv' => (string) $navRow['naziv'],
+            ];
+            $navKatToParent[$navId] = $navParent;
+        }
+    }
+} catch (PDOException $e) {
+    error_log('Napaka pri branju podatkov glave: ' . $e->getMessage());
 }
+
+$navAktivnaKat = 0;
+$navAktivnaNadKat = 0;
+if (
+    basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'index.php'
+    && isset($_GET['kategorija'])
+    && is_string($_GET['kategorija'])
+    && ctype_digit(trim($_GET['kategorija']))
+) {
+    $navAktivnaKat = (int) trim($_GET['kategorija']);
+    $navAktivnaNadKat = $navKatToParent[$navAktivnaKat] ?? 0;
+}
+
 $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
-
 ?>
-
 <!DOCTYPE html>
 <html lang="sl">
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title><?= htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') ?></title>
+        <title><?= e($pageTitle) ?></title>
         <link rel="stylesheet" href="<?= $escBaseUrl ?>/assets/css/style.css">
     </head>
     <body>
@@ -57,28 +130,80 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                 <nav class="main-nav" aria-label="Glavna navigacija">
                     <a href="<?= $escBaseUrl ?>/index.php">Katalog</a>
 
-                    <?php if ($vloga === 3): ?>
+                    <?php if ($vloga === ROLE_STRANKA): ?>
                         <a href="<?= $escBaseUrl ?>/stranka/kosarica.php" class="nav-cart">
                             Košarica
                             <?php if ($stVKosarici > 0): ?>
-                                <span class="cart-badge"><?= $oznakaKosarice ?></span>
+                                <span class="cart-badge"><?= e($oznakaKosarice) ?></span>
                             <?php endif; ?>
                         </a>
                         <a href="<?= $escBaseUrl ?>/stranka/moja-narocila.php">Moja naročila</a>
                         <a href="<?= $escBaseUrl ?>/stranka/profil.php">Profil</a>
-                        <span class="nav-user">Pozdravljen, <?= htmlspecialchars((string) ($_SESSION['ime'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
-                        <a href="<?= $escBaseUrl ?>/auth/odjava.php" class="nav-cta">Odjava</a>
-                    <?php elseif ($vloga === 2): ?>
+                        <?php if ($imeUporabnika !== ''): ?>
+                            <span class="nav-user">Pozdravljen, <?= e($imeUporabnika) ?></span>
+                        <?php endif; ?>
+                    <?php elseif ($vloga === ROLE_PRODAJALEC): ?>
                         <a href="<?= $escBaseUrl ?>/prodajalec/index.php">Prodajalec</a>
-                        <a href="<?= $escBaseUrl ?>/auth/odjava.php" class="nav-cta">Odjava</a>
-                    <?php elseif ($vloga === 1): ?>
+                    <?php elseif ($vloga === ROLE_ADMIN): ?>
                         <a href="<?= $escBaseUrl ?>/admin/index.php">Administrator</a>
-                        <a href="<?= $escBaseUrl ?>/auth/odjava.php" class="nav-cta">Odjava</a>
                     <?php else: ?>
                         <a href="<?= $escBaseUrl ?>/auth/prijava.php">Prijava</a>
                         <a href="<?= $escBaseUrl ?>/auth/registracija.php" class="nav-cta">Registracija</a>
                     <?php endif; ?>
+
+                    <?php if (in_array($vloga, [ROLE_ADMIN, ROLE_PRODAJALEC, ROLE_STRANKA], true)): ?>
+                        <form method="post" action="<?= $escBaseUrl ?>/auth/odjava.php" class="nav-logout-form">
+                            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                            <button type="submit" class="nav-cta">Odjava</button>
+                        </form>
+                    <?php endif; ?>
                 </nav>
             </div>
+
+            <?php if ($navNadkategorije !== []): ?>
+                <nav class="category-nav" aria-label="Kategorije izdelkov">
+                    <div class="category-nav-inner">
+                        <?php foreach ($navNadkategorije as $navNad): ?>
+                            <?php
+                            $navNadId = $navNad['id_kategorije'];
+                            $navPodList = $navPodkategorije[$navNadId] ?? [];
+                            $navJeAktivnaNad = ($navAktivnaNadKat === $navNadId);
+                            ?>
+                            <div class="cat-item<?= $navPodList !== [] ? ' has-children' : '' ?>">
+                                <a
+                                    href="<?= $escBaseUrl ?>/index.php?kategorija=<?= $navNadId ?>"
+                                    class="cat-link<?= $navJeAktivnaNad ? ' is-active' : '' ?>"
+                                >
+                                    <?= e($navNad['naziv']) ?>
+                                </a>
+
+                                <?php if ($navPodList !== []): ?>
+                                    <div class="cat-dropdown">
+                                        <div class="cat-dropdown-inner">
+                                            <a
+                                                href="<?= $escBaseUrl ?>/index.php?kategorija=<?= $navNadId ?>"
+                                                class="cat-dropdown-all"
+                                            >
+                                                Vse v: <?= e($navNad['naziv']) ?> →
+                                            </a>
+                                            <div class="cat-sublist">
+                                                <?php foreach ($navPodList as $navPod): ?>
+                                                    <?php $navPodId = $navPod['id_kategorije']; ?>
+                                                    <a
+                                                        href="<?= $escBaseUrl ?>/index.php?kategorija=<?= $navPodId ?>"
+                                                        class="cat-sublink<?= $navAktivnaKat === $navPodId ? ' is-active' : '' ?>"
+                                                    >
+                                                        <?= e($navPod['naziv']) ?>
+                                                    </a>
+                                                <?php endforeach; ?>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </nav>
+            <?php endif; ?>
         </header>
         <main class="container">

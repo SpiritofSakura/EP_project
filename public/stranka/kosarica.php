@@ -1,45 +1,20 @@
 <?php
 declare(strict_types=1);
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/../../config/db.php';
+require_once __DIR__ . '/../../src/helpers/auth.php';
+require_once __DIR__ . '/../../src/helpers/users.php';
 
-$idUporabnika = (int) ($_SESSION['id_uporabnika'] ?? 0);
-
-// Košarica je samo za prijavljeno stranko (id_vloge = 3)
-if ($idUporabnika <= 0 || (int) ($_SESSION['id_vloge'] ?? 0) !== 3) {
-    header('Location: ../auth/prijava.php');
-    exit;
-}
-
-// Preveri, ali je račun stranke še aktiven v bazi
-try {
-    $stmtUser = db()->prepare('
-        SELECT aktiven
-        FROM uporabnik
-        WHERE id_uporabnika = :id
-          AND id_vloge = 3
-        LIMIT 1
-    ');
-    $stmtUser->execute([':id' => $idUporabnika]);
-    $aktiven = $stmtUser->fetchColumn();
-
-    if ($aktiven === false || (int) $aktiven !== 1) {
-        $_SESSION = [];
-        session_destroy();
-        header('Location: ../auth/prijava.php');
-        exit;
-    }
-} catch (PDOException $e) {
-    error_log('Napaka pri preverjanju uporabnika v košarici: ' . $e->getMessage());
-    http_response_code(500);
-    exit('Prišlo je do napake. Poskusite znova pozneje.');
-}
+$pdo = db();
+$customer = require_role($pdo, [ROLE_STRANKA]);
+$idUporabnika = (int) $customer['id_uporabnika'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $csrf = $_POST['csrf_token'] ?? null;
+    if (!csrf_verify(is_string($csrf) ? $csrf : null)) {
+        auth_deny_access(403, 'Neveljaven varnostni žeton obrazca.');
+    }
+
     $akcija = (string) ($_POST['akcija'] ?? 'dodaj');
 
     $idRaw = trim((string) ($_POST['id_artikla'] ?? ''));
@@ -50,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($akcija === 'izprazni') {
         try {
-            $stmt = db()->prepare('
+            $stmt = $pdo->prepare('
                 DELETE FROM kosarica
                 WHERE id_uporabnika = :id_uporabnika
             ');
@@ -61,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($idArtikla > 0) {
         if ($akcija === 'odstrani') {
             try {
-                $stmt = db()->prepare('
+                $stmt = $pdo->prepare('
                     DELETE FROM kosarica
                     WHERE id_uporabnika = :id_uporabnika
                       AND id_artikla = :id_artikla
@@ -77,7 +52,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($kolicina !== null) {
                 try {
                     if ($kolicina <= 0) {
-                        $stmt = db()->prepare('
+                        $stmt = $pdo->prepare('
                             DELETE FROM kosarica
                             WHERE id_uporabnika = :id_uporabnika
                               AND id_artikla = :id_artikla
@@ -87,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             ':id_artikla' => $idArtikla,
                         ]);
                     } else {
-                        $stmt = db()->prepare('
+                        $stmt = $pdo->prepare('
                             UPDATE kosarica k
                             INNER JOIN artikel a ON a.id_artikla = k.id_artikla
                             SET k.kolicina = :kolicina
@@ -106,10 +81,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
         } elseif ($akcija === 'dodaj') {
-            $dodanaKolicina = ($kolicina !== null && $kolicina > 0) ? $kolicina : 1;
+            $dodanaKolicina = min(($kolicina !== null && $kolicina > 0) ? $kolicina : 1, 99);
 
             try {
-                $stmt = db()->prepare('
+                $stmt = $pdo->prepare('
                     SELECT id_artikla
                     FROM artikel
                     WHERE id_artikla = :id
@@ -119,7 +94,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([':id' => $idArtikla]);
 
                 if ($stmt->fetchColumn() !== false) {
-                    $stmtInsert = db()->prepare('
+                    $stmtInsert = $pdo->prepare('
                         INSERT INTO kosarica (id_uporabnika, id_artikla, kolicina)
                         VALUES (:id_uporabnika, :id_artikla, :kolicina)
                         ON DUPLICATE KEY UPDATE kolicina = LEAST(kolicina + :dodaj, 99)
@@ -127,24 +102,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmtInsert->execute([
                         ':id_uporabnika' => $idUporabnika,
                         ':id_artikla' => $idArtikla,
-                        ':kolicina' => min($dodanaKolicina, 99),
+                        ':kolicina' => $dodanaKolicina,
                         ':dodaj' => $dodanaKolicina,
                     ]);
-
-                    $stmtCount = db()->prepare('
-                        SELECT kolicina
-                        FROM kosarica
-                        WHERE id_uporabnika = :id_uporabnika
-                          AND id_artikla = :id_artikla
-                        LIMIT 1
-                    ');
-                    $stmtCount->execute([
-                        ':id_uporabnika' => $idUporabnika,
-                        ':id_artikla' => $idArtikla,
-                    ]);
-                    $nova = (int) $stmtCount->fetchColumn();
-
-                    $_SESSION['kosarica_sporocilo'] = 'Izdelek je bil dodan v košarico (v košarici: ' . $nova . ').';
                 } else {
                     $_SESSION['kosarica_sporocilo'] = 'Ta izdelek trenutno ni na voljo.';
                 }
@@ -167,8 +127,8 @@ $skupaj = 0.0;
 $napakaBaze = false;
 
 try {
-    // Pred branjem počisti morebitne neaktivne artikle iz strankine košarice
-    $stmtCleanup = db()->prepare('
+    
+    $stmtCleanup = $pdo->prepare('
         DELETE k
         FROM kosarica k
         INNER JOIN artikel a ON a.id_artikla = k.id_artikla
@@ -177,7 +137,7 @@ try {
     ');
     $stmtCleanup->execute([':id_uporabnika' => $idUporabnika]);
 
-    $stmt = db()->prepare('
+    $stmt = $pdo->prepare('
         SELECT k.id_artikla, k.kolicina, a.naziv, a.cena
         FROM kosarica k
         INNER JOIN artikel a ON a.id_artikla = k.id_artikla
@@ -240,24 +200,27 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                         <tr>
                             <td>
                                 <a href="../artikel.php?id=<?= $p['id_artikla'] ?>">
-                                    <?= htmlspecialchars($p['naziv'], ENT_QUOTES, 'UTF-8') ?>
+                                    <?= e($p['naziv']) ?>
                                 </a>
                             </td>
                             <td><?= number_format($p['cena'], 2, ',', '.') ?> €</td>
                             <td>
                                 <div class="qty-control">
                                     <form method="post" action="kosarica.php">
+                                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
                                         <input type="hidden" name="kolicina" value="<?= $p['kolicina'] - 1 ?>">
                                         <button type="submit" class="qty-btn" aria-label="Zmanjšaj količino" <?= $p['kolicina'] <= 1 ? 'disabled' : '' ?>>−</button>
                                     </form>
                                     <form method="post" action="kosarica.php">
+                                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
                                         <input type="number" name="kolicina" class="qty-input" value="<?= $p['kolicina'] ?>" min="1" max="99" aria-label="Količina" onchange="this.form.submit()">
                                     </form>
                                     <form method="post" action="kosarica.php">
+                                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
                                         <input type="hidden" name="kolicina" value="<?= min(99, $p['kolicina'] + 1) ?>">
@@ -268,6 +231,7 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                             <td><strong><?= number_format($p['vmesna_vsota'], 2, ',', '.') ?> €</strong></td>
                             <td>
                                 <form method="post" action="kosarica.php">
+                                    <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                     <input type="hidden" name="akcija" value="odstrani">
                                     <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
                                     <button type="submit" class="btn-link-danger">Odstrani</button>
@@ -281,6 +245,7 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
 
         <div class="cart-summary">
             <form method="post" action="kosarica.php">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="akcija" value="izprazni">
                 <button type="submit" class="btn-link-danger">Izprazni košarico</button>
             </form>
