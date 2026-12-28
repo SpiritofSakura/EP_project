@@ -153,7 +153,7 @@ function attempt_login(PDO $pdo, string $email, string $password): array
 {
     auth_start_session();
 
-    $email = trim(mb_strtolower($email, 'UTF-8'));
+    $email = trim(function_exists('mb_strtolower') ? mb_strtolower($email, 'UTF-8') : strtolower($email));
     if ($email === '' || $password === '') {
         return ['ok' => false, 'error' => 'Vnesite e-poštni naslov in geslo.', 'user' => null];
     }

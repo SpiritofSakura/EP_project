@@ -1,8 +1,13 @@
 <?php
 declare(strict_types=1);
 
+ini_set('pcre.jit', '0');
+
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../src/helpers/auth.php';
+
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 auth_start_session();
 $error = null;
@@ -17,7 +22,7 @@ try {
         exit;
     }
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $email = trim((string) ($_POST['email'] ?? ''));
         $password = (string) ($_POST['password'] ?? '');
         $csrf = $_POST['csrf_token'] ?? null;
@@ -53,10 +58,10 @@ require __DIR__ . '/../../src/views/layout/header.php';
         </p>
 
         <?php if ($napakaBaze): ?>
-            <p class="empty-msg">Prijave trenutno ni mogoče izvesti. Poskusite znova pozneje.</p>
+            <p class="empty-msg" role="alert">Prijave trenutno ni mogoče izvesti. Poskusite znova pozneje.</p>
         <?php else: ?>
             <?php if ($error !== null): ?>
-                <div class="auth-error"><?= e($error) ?></div>
+                <div class="auth-error" role="alert"><?= e($error) ?></div>
             <?php endif; ?>
 
             <form method="post" action="prijava.php" class="auth-form">
