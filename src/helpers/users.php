@@ -60,12 +60,12 @@ function user_validate_basic_fields( string $ime, string $priimek, string $email
     $priimek = trim( $priimek );
     $email = user_normalize_email( $email );
 
-    if ( $ime === '' || mb_strlen( $ime, 'UTF-8' ) > 100 ) {
-        return 'Vnesite veljavno ime (največ 100 znakov).';
+    if ( $ime === '' || mb_strlen( $ime, 'UTF-8' ) > 50 ) {
+        return 'Vnesite veljavno ime (največ 50 znakov).';
     }
 
-    if ( $priimek === '' || mb_strlen( $priimek, 'UTF-8' ) > 100 ) {
-        return 'Vnesite veljaven priimek (največ 100 znakov).';
+    if ( $priimek === '' || mb_strlen( $priimek, 'UTF-8' ) > 50 ) {
+        return 'Vnesite veljaven priimek (največ 50 znakov).';
     }
 
     if ( $email === '' || mb_strlen( $email, 'UTF-8' ) > 255 || filter_var( $email, FILTER_VALIDATE_EMAIL ) === false ) {
