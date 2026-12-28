@@ -1,26 +1,18 @@
 <?php
-declare(strict_type=1);
+declare(strict_types=1);
 
-if(session_status() === PHP_SESSION_NONE){
-    session_start();
+require_once __DIR__ . '/../../src/helpers/auth.php';
+
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
+if ( ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) === 'POST' ) {
+    $csrf = $_POST['csrf_token'] ?? null;
+    if ( ! csrf_verify( is_string( $csrf ) ? $csrf : null ) ) {
+        auth_deny_access( 403, 'Neveljaven varnostni žeton za odjavo.' );
+    }
 }
 
-$_SESSION = [];
-
-if(ini_get('session.use_cookies')) {
-    $params = session_get_cookie_params();
-    setcookie(
-        session_name(),
-        '',
-        time() - 42000,
-        $params['path'],
-        $params['domain'],
-        $params['secure'],
-        $params['httponly'],
-    );
-}
-
-session_destroy();
-
-header('Location: ../index.php');
+logout_user();
+header( 'Location: ' . public_url( 'index.php' ) );
 exit;
