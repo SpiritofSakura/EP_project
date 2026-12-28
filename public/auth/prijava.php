@@ -4,29 +4,32 @@ declare(strict_types=1);
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../src/helpers/auth.php';
 
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+
 auth_start_session();
 $pdo = db();
 
-$existingUser = current_user($pdo);
-if ($existingUser !== null) {
-    header('Location: ' . redirect_for_role((int) $existingUser['id_vloge']));
+$existingUser = current_user( $pdo );
+if ( $existingUser !== null ) {
+    header( 'Location: ' . redirect_for_role( (int) $existingUser['id_vloge'] ) );
     exit;
 }
 
 $error = null;
 $email = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim((string) ($_POST['email'] ?? ''));
-    $password = (string) ($_POST['password'] ?? '');
+if ( ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) === 'POST' ) {
+    $email = trim( (string) ( $_POST['email'] ?? '' ) );
+    $password = (string) ( $_POST['password'] ?? '' );
     $csrf = $_POST['csrf_token'] ?? null;
 
-    if (!csrf_verify(is_string($csrf) ? $csrf : null)) {
+    if ( ! csrf_verify( is_string( $csrf ) ? $csrf : null ) ) {
         $error = 'Neveljaven varnostni žeton obrazca. Osvežite stran in poskusite znova.';
     } else {
-        $result = attempt_login($pdo, $email, $password);
-        if ($result['ok'] && $result['user'] !== null) {
-            header('Location: ' . redirect_for_role((int) $result['user']['id_vloge']));
+        $result = attempt_login( $pdo, $email, $password );
+        if ( $result['ok'] && $result['user'] !== null ) {
+            header( 'Location: ' . redirect_for_role( (int) $result['user']['id_vloge'] ) );
             exit;
         }
         $error = $result['error'];
@@ -42,18 +45,18 @@ require __DIR__ . '/../../src/views/layout/header.php';
 <section style="max-width: 440px; margin: 2rem auto;">
     <h1>Prijava</h1>
 
-    <?php if ($error !== null): ?>
-        <div style="background: #fee2e2; color: #991b1b; padding: .75rem 1rem; border-radius: 6px; margin-bottom: 1rem;">
-            <?= e($error) ?>
+    <?php if ( $error !== null ): ?>
+        <div role="alert" style="background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; padding: .75rem 1rem; border-radius: 6px; margin-bottom: 1rem;">
+            <?= e( (string) $error ) ?>
         </div>
     <?php endif; ?>
 
     <form method="post" action="">
-        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+        <input type="hidden" name="csrf_token" value="<?= e( csrf_token() ) ?>">
 
         <div style="margin-bottom: 1rem;">
             <label for="email" style="display: block; font-weight: 600; margin-bottom: .35rem;">E-poštni naslov</label>
-            <input type="email" id="email" name="email" value="<?= e($email) ?>" required autocomplete="email"
+            <input type="email" id="email" name="email" value="<?= e( $email ) ?>" maxlength="255" required autocomplete="email"
                    style="width: 100%; padding: .6rem; box-sizing: border-box;">
         </div>
 
@@ -63,7 +66,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
                    style="width: 100%; padding: .6rem; box-sizing: border-box;">
         </div>
 
-        <button type="submit" style="width: 100%; padding: .75rem; cursor: pointer;">Prijava</button>
+        <button type="submit" style="width: 100%; padding: .75rem; cursor: pointer; font-weight: 600;">Prijava</button>
     </form>
 
     <p style="margin-top: 1rem; font-size: .9rem; color: #475569;">
@@ -77,8 +80,9 @@ require __DIR__ . '/../../src/views/layout/header.php';
 </section>
 
 <?php
-if (file_exists(__DIR__ . '/../../src/views/footer.php')) {
-    require __DIR__ . '/../../src/views/layout/footer.php';
+$footerPath = __DIR__ . '/../../src/views/layout/footer.php';
+if ( is_file( $footerPath ) ) {
+    require $footerPath;
 } else {
-    echo "</main></body></html>";
+    echo '</main></body></html>';
 }
