@@ -168,7 +168,7 @@ $pageTitle = $izbranoNarocilo !== null
 require_once __DIR__ . '/../../src/views/layout/header.php';
 ?>
 
-<section class="cart-page">
+<section class="cart-page" id="zgodovina-narocil" tabindex="-1"<?= !$jePodrobnost ? ' data-osvezi' : '' ?>>
     <?php if ($jePodrobnost): ?>
         <div class="cart-header">
             <h1>
@@ -247,12 +247,13 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
         </div>
 
         <nav class="order-filters" aria-label="Filter po statusu naročila">
-            <a href="moja-narocila.php" class="order-filter-link <?= $filterStatus === null ? 'is-active' : '' ?>">
+            <a href="moja-narocila.php" id="filter-vsa" data-ajax class="order-filter-link <?= $filterStatus === null ? 'is-active' : '' ?>"<?= $filterStatus === null ? ' aria-current="page"' : '' ?>>
                 Vsa
             </a>
             <?php foreach ($statusOznake as $kljuc => $oznaka): ?>
                 <a
                     href="moja-narocila.php?status=<?= urlencode($kljuc) ?>"
+                    id="filter-<?= e($kljuc) ?>" data-ajax<?= $filterStatus === $kljuc ? ' aria-current="page"' : '' ?>
                     class="order-filter-link <?= $filterStatus === $kljuc ? 'is-active' : '' ?>"
                 >
                     <?= e($oznaka) ?>

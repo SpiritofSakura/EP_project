@@ -34,7 +34,7 @@ $pageTitle = 'Stranke – TMG power';
 require __DIR__ . '/../../src/views/layout/header.php';
 ?>
 
-<section class="seller-catalog">
+<section class="seller-catalog" id="stranke-prodajalca" tabindex="-1" data-osvezi>
     <div class="cart-header">
         <h1>Stranke</h1>
         <a class="btn-details" href="stranka.php">Dodaj stranko</a>
@@ -70,10 +70,10 @@ require __DIR__ . '/../../src/views/layout/header.php';
                             <td>
                                 <div class="seller-actions">
                                     <a href="stranka.php?id=<?= (int) $stranka['id_uporabnika'] ?>">Podrobnosti in urejanje</a>
-                                    <form method="post">
+                                    <form method="post" data-ajax>
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="id" value="<?= (int) $stranka['id_uporabnika'] ?>">
-                                        <button name="aktiven" value="<?= $aktiven ? '0' : '1' ?>">
+                                        <button id="racun-<?= (int) $stranka['id_uporabnika'] ?>" name="aktiven" value="<?= $aktiven ? '0' : '1' ?>">
                                             <?= $aktiven ? 'Deaktiviraj' : 'Aktiviraj' ?>
                                         </button>
                                     </form>

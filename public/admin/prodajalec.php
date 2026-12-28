@@ -190,6 +190,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
 
     <h1><?= e( (string) $seller['ime'] . ' ' . (string) $seller['priimek'] ) ?></h1>
 
+    <div id="sporocila-prodajalca" data-osvezi-dodatek>
     <?php if ( $flash !== null && isset( $flash['text'] ) ): ?>
         <?php $isSuccess = ( $flash['type'] ?? '' ) === 'success'; ?>
         <div role="status" style="background: <?= $isSuccess ? '#dcfce7' : '#fee2e2' ?>; color: <?= $isSuccess ? '#166534' : '#991b1b' ?>; border: 1px solid <?= $isSuccess ? '#bbf7d0' : '#fecaca' ?>; padding: .75rem 1rem; border-radius: 6px; margin-bottom: 1.25rem;">
@@ -202,8 +203,9 @@ require __DIR__ . '/../../src/views/layout/header.php';
             <?= e( $generalError ) ?>
         </div>
     <?php endif; ?>
+    </div>
 
-    <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
+    <div id="stanje-prodajalca" tabindex="-1" data-osvezi style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem;">
         <h2 style="margin-top: 0; font-size: 1.15rem;">Pregled stanja računa</h2>
         <dl style="display: grid; grid-template-columns: max-content 1fr; gap: .6rem 1.5rem; margin: 0;">
             <dt style="font-weight: 600;">ID uporabnika:</dt>
@@ -239,19 +241,19 @@ require __DIR__ . '/../../src/views/layout/header.php';
             </div>
         <?php endif; ?>
 
-        <form method="post" action="prodajalec.php?id=<?= $sellerId ?>" style="margin-top: 1rem;">
+        <form method="post" action="prodajalec.php?id=<?= $sellerId ?>" data-ajax style="margin-top: 1rem;">
             <input type="hidden" name="csrf_token" value="<?= e( csrf_token() ) ?>">
             <input type="hidden" name="action" value="set_active">
             <input type="hidden" name="active" value="<?= $isActive ? '0' : '1' ?>">
             <?php if ( $isActive ): ?>
-                <button type="submit" style="padding: .55rem 1rem; background: #991b1b; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                <button type="submit" id="preklopi-status-prodajalca" style="padding: .55rem 1rem; background: #991b1b; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
                     Deaktiviraj račun
                 </button>
                 <span style="font-size: .86rem; color: #64748b; margin-left: .5rem;">
                     Račun ostane v bazi (brez brisanja), aktivna seja pa se takoj prekine.
                 </span>
             <?php else: ?>
-                <button type="submit" style="padding: .55rem 1rem; background: #166534; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
+                <button type="submit" id="preklopi-status-prodajalca" style="padding: .55rem 1rem; background: #166534; color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">
                     Ponovno aktiviraj račun
                 </button>
             <?php endif; ?>

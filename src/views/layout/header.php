@@ -119,6 +119,7 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title><?= e($pageTitle) ?></title>
         <link rel="stylesheet" href="<?= $escBaseUrl ?>/assets/css/style.css">
+        <script src="<?= $escBaseUrl ?>/assets/js/osvezi-vmesnik.js" data-prijava="<?= $escBaseUrl ?>/auth/prijava.php" defer></script>
     </head>
     <body>
         <header class="site-header">
@@ -128,10 +129,10 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                 </a>
 
                 <nav class="main-nav" aria-label="Glavna navigacija">
-                    <a href="<?= $escBaseUrl ?>/index.php">Katalog</a>
+                    <a href="<?= $escBaseUrl ?>/index.php"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>>Katalog</a>
 
                     <?php if ($vloga === ROLE_STRANKA): ?>
-                        <a href="<?= $escBaseUrl ?>/stranka/kosarica.php" class="nav-cart">
+                        <a href="<?= $escBaseUrl ?>/stranka/kosarica.php" class="nav-cart" id="nav-kosarica" data-osvezi-dodatek>
                             Košarica
                             <?php if ($stVKosarici > 0): ?>
                                 <span class="cart-badge"><?= e($oznakaKosarice) ?></span>
@@ -165,7 +166,7 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
             </div>
 
             <?php if ($navNadkategorije !== []): ?>
-                <nav class="category-nav" aria-label="Kategorije izdelkov">
+                <nav class="category-nav" aria-label="Kategorije izdelkov" id="meni-kategorij"<?= !empty($ajaxKatalog) ? ' data-osvezi-dodatek' : '' ?>>
                     <div class="category-nav-inner">
                         <?php foreach ($navNadkategorije as $navNad): ?>
                             <?php
@@ -176,6 +177,7 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                             <div class="cat-item<?= $navPodList !== [] ? ' has-children' : '' ?>">
                                 <a
                                     href="<?= $escBaseUrl ?>/index.php?kategorija=<?= $navNadId ?>"
+                                    id="kategorija-<?= $navNadId ?>"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>
                                     class="cat-link<?= $navJeAktivnaNad ? ' is-active' : '' ?>"
                                 >
                                     <?= e($navNad['naziv']) ?>
@@ -186,6 +188,7 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                                         <div class="cat-dropdown-inner">
                                             <a
                                                 href="<?= $escBaseUrl ?>/index.php?kategorija=<?= $navNadId ?>"
+                                                id="vse-v-kategoriji-<?= $navNadId ?>"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>
                                                 class="cat-dropdown-all"
                                             >
                                                 Vse v: <?= e($navNad['naziv']) ?> →
@@ -195,6 +198,7 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                                                     <?php $navPodId = $navPod['id_kategorije']; ?>
                                                     <a
                                                         href="<?= $escBaseUrl ?>/index.php?kategorija=<?= $navPodId ?>"
+                                                        id="kategorija-<?= $navPodId ?>"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>
                                                         class="cat-sublink<?= $navAktivnaKat === $navPodId ? ' is-active' : '' ?>"
                                                     >
                                                         <?= e($navPod['naziv']) ?>

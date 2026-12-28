@@ -32,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([':id_uporabnika' =>$idUporabnika]);
         } catch (PDOException $e) {
             error_log('Napaka pri praznjenju košarice: ' . $e->getMessage());
+            $_SESSION['kosarica_napaka'] = 'Košarice ni bilo mogoče izprazniti.';
         }
     } elseif ($idArtikla > 0) {
         if ($akcija === 'odstrani') {
@@ -42,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
             } catch (PDOException $e) {
                 error_log('Napaka pri odstranjevanju iz košarice: ' . $e->getMessage());
+                $_SESSION['kosarica_napaka'] = 'Artikla ni bilo mogoče odstraniti.';
             }
         } elseif ($akcija === 'posodobi') {
             if ($kolicina !== null) {
@@ -58,6 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 } catch (PDOException $e) {
                     error_log('Napaka pri posodabljanju košarice: ' . $e->getMessage());
+                    $_SESSION['kosarica_napaka'] = 'Količine ni bilo mogoče posodobiti.';
                 }
             }
         } elseif ($akcija === 'dodaj') {
@@ -79,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':kolicina' => $dodanaKolicina,
                         ':dodaj' => $dodanaKolicina,
                     ]);
+                    $_SESSION['kosarica_sporocilo'] = 'Artikel je dodan v košarico.';
+                    $_SESSION['kosarica_uspeh'] = true;
                 } else {
                     $_SESSION['kosarica_sporocilo'] = 'Ta izdelek trenutno ni na voljo.';
                 }
@@ -86,17 +91,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 error_log('Napaka pri dodajanju v košarico: ' . $e->getMessage());$_SESSION['kosarica_sporocilo'] = 'Izdelka trenutno ni bilo mogoče dodati.';
             }
 
-            header('Location: ../artikel.php?id=' . $idArtikla);
+            header('Location: ../artikel.php?id=' . $idArtikla, true, 303);
             exit;
         }
     }
 
-    header('Location: kosarica.php');
+    header('Location: kosarica.php', true, 303);
     exit;
 }
 
 $postavke = [];$skupaj = 0.0;
 $napakaBaze = false;
+$napakaSpremembe = $_SESSION['kosarica_napaka'] ?? '';
+unset($_SESSION['kosarica_napaka']);
 
 try {
     $stmtCleanup =$pdo->prepare('
@@ -150,14 +157,21 @@ try {
 }
 
 $pageTitle = 'Košarica – TMG power';
+$izpisKosarice = $napakaSpremembe ?: ($napakaBaze
+    ? 'Košarice trenutno ni mogoče prikazati.'
+    : ($postavke === [] ? 'Košarica je prazna.' : 'Skupaj ' . number_format($skupaj, 2, ',', '.') . ' €'));
 require_once __DIR__ . '/../../src/views/layout/header.php';
 ?>
 
-<section class="cart-page">
+<section class="cart-page" id="vsebina-kosarice" tabindex="-1" data-osvezi data-izpis="<?= e($izpisKosarice) ?>">
     <div class="cart-header">
         <h1>Košarica</h1>
         <a href="../index.php" class="btn-details">← Nazaj na katalog</a>
     </div>
+
+    <?php if ($napakaSpremembe !== ''): ?>
+        <p class="auth-error" role="alert"><?= e($napakaSpremembe) ?></p>
+    <?php endif; ?>
 
     <?php if ($napakaBaze): ?>
         <p class="empty-msg">Košarice trenutno ni mogoče prikazati. Poskusite znova pozneje.</p>
@@ -198,31 +212,32 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                             <td><?= number_format($p['cena'], 2, ',', '.') ?> €</td>
                             <td>
                                 <div class="qty-control">
-                                    <form method="post" action="kosarica.php">
+                                    <form method="post" action="kosarica.php" data-ajax>
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
                                         <input type="hidden" name="kolicina" value="<?= $p['kolicina'] - 1 ?>">
-                                        <button type="submit" class="qty-btn" aria-label="Zmanjšaj količino" <?= $p['kolicina'] <= 1 ? 'disabled' : '' ?>>−</button>
+                                        <button type="submit" class="qty-btn" id="zmanjsaj-<?= $p['id_artikla'] ?>" aria-label="Zmanjšaj količino" <?= $p['kolicina'] <= 1 ? 'disabled' : '' ?>>−</button>
                                     </form>
-                                    <form method="post" action="kosarica.php">
+                                    <form method="post" action="kosarica.php" data-ajax>
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
-                                        <input type="number" name="kolicina" class="qty-input" value="<?= $p['kolicina'] ?>" min="1" max="99" aria-label="Količina" onchange="this.form.submit()">
+                                        <input type="number" name="kolicina" class="qty-input" id="kolicina-<?= $p['id_artikla'] ?>" value="<?= $p['kolicina'] ?>" min="1" max="99" aria-label="Količina" required>
+                                        <button type="submit" class="qty-btn qty-save" id="posodobi-<?= $p['id_artikla'] ?>">Shrani</button>
                                     </form>
-                                    <form method="post" action="kosarica.php">
+                                    <form method="post" action="kosarica.php" data-ajax>
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
                                         <input type="hidden" name="kolicina" value="<?= min(99, $p['kolicina'] + 1) ?>">
-                                        <button type="submit" class="qty-btn" aria-label="Povečaj količino" <?= $p['kolicina'] >= 99 ? 'disabled' : '' ?>>+</button>
+                                        <button type="submit" class="qty-btn" id="povecaj-<?= $p['id_artikla'] ?>" aria-label="Povečaj količino" <?= $p['kolicina'] >= 99 ? 'disabled' : '' ?>>+</button>
                                     </form>
                                 </div>
                             </td>
                             <td><strong><?= number_format($p['vmesna_vsota'], 2, ',', '.') ?> €</strong></td>
                             <td>
-                                <form method="post" action="kosarica.php">
+                                <form method="post" action="kosarica.php" data-ajax>
                                     <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                     <input type="hidden" name="akcija" value="odstrani">
                                     <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
@@ -236,7 +251,7 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
         </div>
 
         <div class="cart-summary">
-            <form method="post" action="kosarica.php">
+            <form method="post" action="kosarica.php" data-ajax>
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="akcija" value="izprazni">
                 <button type="submit" class="btn-link-danger">Izprazni košarico</button>

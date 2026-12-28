@@ -128,3 +128,19 @@ Primer odgovora za podrobnosti artikla
 Android s seznama vzame `id_artikla` in ga pošlje strani za podrobnosti. Cena je decimalni niz v evrih. Če artikel ima sliko, njen celoštevilski `id_slike` uporabimo v poti `slika.php?id=...` glede na isti osnovni naslov.
 
 Ob uspehu dobimo status `200`. Ob napaki dobimo objekt s poljem `napaka`. Manjkajoči ali neveljavni ID vrne `400`, neaktiven ali neobstoječ artikel `404`, napačna metoda `405`, težava z bazo pa `500`.
+
+## V1 – Uporabniški vmesnik
+
+Skupni [JavaScript](../../public/assets/js/osvezi-vmesnik.js) prestreže povezave in obrazce, označene z `data-ajax`, ter pošlje zahtevo s `fetch()`. Filtri uporabijo `GET`, spremembe pa `POST` z obstoječim CSRF-žetonom. PHP preveri dostop in pripravi HTML. JavaScript v odgovoru poišče del z enakim ID-jem ter ga vstavi na mesto dela, označenega z `data-osvezi`. Po potrebi se osvežijo še kategorije ali števec košarice v meniju. URL ohrani izbrani filter za gumba **Nazaj** in **Naprej**.
+
+| Del trgovine | Kaj se osveži brez ponovnega nalaganja strani |
+|---|---|
+| Javni katalog | Kategorije in razvrščanje artiklov |
+| Podrobnosti artikla in košarica | Dodajanje artikla, količina, odstranitev, praznjenje, skupni znesek in števec |
+| Stranka | Filter zgodovine naročil |
+| Prodajalec | Filtri artiklov in naročil, obdelava naročila ter aktivacija ali deaktivacija artiklov in računov strank |
+| Administrator | Iskanje in filtriranje prodajalcev ter sprememba aktivnosti računa |
+
+Prijava, oddaja naročila in prehodi med stranmi uporabljajo običajno navigacijo. Uporabniške račune deaktiviramo z obstoječim poljem `aktiven`, da ohranimo povezave z naročili. Označene povezave in obrazci delujejo tudi ob izklopljenem JavaScriptu.
+
+Za preizkus na testni bazi dodaj artikel v košarico, spremeni količino in preveri, ali se hkrati osvežita znesek in števec. Pri prodajalcu izberi **Aktivni**, deaktiviraj testni artikel in ga pod **Neaktivni** znova aktiviraj.

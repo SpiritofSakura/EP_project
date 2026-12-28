@@ -60,7 +60,7 @@ $pageTitle = 'Prodajalci | Administrator | TMG power - EP Fitnes';
 require __DIR__ . '/../../src/views/layout/header.php';
 ?>
 
-<section style="max-width: 960px; margin: 2rem auto;">
+<section id="seznam-prodajalcev" tabindex="-1" data-osvezi style="max-width: 960px; margin: 2rem auto;">
     <p style="margin-bottom: 1rem;">
         <a href="index.php">&larr; Nazaj na administratorsko ploščo</a>
     </p>
@@ -82,7 +82,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
         </div>
     <?php endif; ?>
 
-    <form method="get" action="prodajalci.php" style="display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem;">
+    <form method="get" action="prodajalci.php" data-ajax style="display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; margin-bottom: 1.25rem;">
         <div style="flex: 1 1 240px;">
             <label for="q" style="display: block; font-weight: 600; margin-bottom: .3rem;">Iskanje</label>
             <input type="text" id="q" name="q" value="<?= e( $search ) ?>" maxlength="100"
@@ -100,9 +100,9 @@ require __DIR__ . '/../../src/views/layout/header.php';
         </div>
 
         <div style="display: flex; gap: .5rem;">
-            <button type="submit" style="padding: .58rem 1rem; cursor: pointer; font-weight: 600;">Filtriraj</button>
+            <button type="submit" id="filtriraj-prodajalce" style="padding: .58rem 1rem; cursor: pointer; font-weight: 600;">Filtriraj</button>
             <?php if ( $hasFilters ): ?>
-                <a href="prodajalci.php" style="display: inline-block; padding: .58rem .9rem; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; background: #fff;">Počisti</a>
+                <a href="prodajalci.php" data-ajax style="display: inline-block; padding: .58rem .9rem; border: 1px solid #cbd5e1; border-radius: 4px; color: #0f172a; text-decoration: none; background: #fff;">Počisti</a>
             <?php endif; ?>
         </div>
     </form>

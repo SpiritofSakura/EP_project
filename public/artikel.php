@@ -8,10 +8,12 @@ $pdo = db();
 $csrfToken = csrf_token();
 
 $kosaricaSporocilo = null;
+$kosaricaUspeh = ($_SESSION['kosarica_uspeh'] ?? false) === true;
 if (isset($_SESSION['kosarica_sporocilo']) && is_string($_SESSION['kosarica_sporocilo'])) {
     $kosaricaSporocilo = $_SESSION['kosarica_sporocilo'];
     unset($_SESSION['kosarica_sporocilo']);
 }
+unset($_SESSION['kosarica_uspeh']);
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $artikel = null;
@@ -53,7 +55,7 @@ $pageTitle = $artikel !== null
 require_once __DIR__ . '/../src/views/layout/header.php';
 ?>
 
-<section class="product-detail">
+<section class="product-detail" id="prikaz-artikla" tabindex="-1" data-osvezi>
     <p class="product-back">
         <a href="index.php">&larr; Nazaj na izdelke</a>
         <?php if ($artikel !== null && $artikel->kategorija_naziv !== null): ?>
@@ -71,7 +73,7 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         <a href="index.php" class="btn-details">Nazaj v katalog</a>
     <?php else: ?>
         <?php if ($kosaricaSporocilo !== null): ?>
-            <p class="auth-success" role="status"><?= e($kosaricaSporocilo) ?></p>
+            <p class="<?= $kosaricaUspeh ? 'auth-success' : 'auth-error' ?>" role="status"><?= e($kosaricaSporocilo) ?></p>
         <?php endif; ?>
 
         <div class="product-detail-layout">
@@ -87,7 +89,7 @@ require_once __DIR__ . '/../src/views/layout/header.php';
                 <h1><?= e((string) $artikel->naziv) ?></h1>
                 <p class="product-detail-desc"><?= nl2br(e((string) ($artikel->opis ?? ''))) ?></p>
                 <hr class="product-detail-divider">
-                <form method="post" action="stranka/kosarica.php">
+                <form method="post" action="stranka/kosarica.php" data-ajax>
                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="akcija" value="dodaj">
                     <input type="hidden" name="id_artikla" value="<?= (int) $artikel->id_artikla ?>">
@@ -100,21 +102,20 @@ require_once __DIR__ . '/../src/views/layout/header.php';
 
                     <div class="product-detail-footer">
                         <strong class="product-detail-price"><?= number_format((float) $artikel->cena, 2, ',', '.') ?> €</strong>
-                        <button type="submit" class="btn-details btn-add-cart">Dodaj v košarico</button>
+                        <button type="submit" id="dodaj-v-kosarico" class="btn-details btn-add-cart">Dodaj v košarico</button>
                     </div>
                 </form>
             </div>
         </div>
-        <script>
-            function updateQty(delta) {
-                const input = document.getElementById('qty-input');
-                let value = (parseInt(input.value, 10) || 1) + delta;
-                if (value < 1) value = 1;
-                if (value > 99) value = 99;
-                input.value = value;
-            }
-        </script>
     <?php endif; ?>
 </section>
+
+<script>
+    function updateQty(delta) {
+        const input = document.getElementById('qty-input');
+        const value = (parseInt(input.value, 10) || 1) + delta;
+        input.value = Math.max(1, Math.min(99, value));
+    }
+</script>
 
 <?php require_once __DIR__ . '/../src/views/layout/footer.php'; ?>

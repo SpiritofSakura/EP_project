@@ -44,7 +44,7 @@ $pageTitle = 'Naročilo #' . $id;
 require __DIR__ . '/../../src/views/layout/header.php';
 ?>
 
-<section class="seller-catalog">
+<section class="seller-catalog" id="obdelava-narocila" tabindex="-1" data-osvezi>
     <p class="product-back">
         <a href="narocila.php?status=<?= e($status) ?>">&larr; Nazaj na naročila</a>
     </p>
@@ -89,7 +89,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
     <div class="cart-summary">
         <strong class="cart-total">Skupaj <?= cena_v_evrih($narocilo['skupaj']) ?></strong>
         <?php if ($status === 'neobdelano' || $status === 'potrjeno'): ?>
-            <form method="post" class="seller-order-actions">
+            <form method="post" class="seller-order-actions" data-ajax>
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <?php if ($status === 'neobdelano'): ?>
                     <button class="btn-details" name="status" value="potrjeno">Potrdi naročilo</button>

@@ -120,16 +120,17 @@ $pageTitle =$izbranaKategorija !== null
     ? $naslovStrani . ' – TMG power'
     : 'TMG power – Fitnes trgovina';
 
+$ajaxKatalog = true;
 require_once __DIR__ . '/../src/views/layout/header.php';
 ?>
 
-<section class="catalog-section">
+<section class="catalog-section" id="javni-katalog" tabindex="-1" data-osvezi>
     <?php if ($izbranaKategorija !== null): ?>
         <nav class="catalog-breadcrumb" aria-label="Pot kategorij">
-            <a href="index.php">Vsi izdelki</a>
+            <a href="index.php" data-ajax>Vsi izdelki</a>
             <?php if ($izbranaKategorija['id_nadkategorije'] !== null): ?>
                 <span>/</span>
-                <a href="index.php?kategorija=<?= (int) $izbranaKategorija['id_nadkategorije'] ?>">
+                <a href="index.php?kategorija=<?= (int) $izbranaKategorija['id_nadkategorije'] ?>" data-ajax>
                     <?= e((string) $izbranaKategorija['naziv_nadkategorije']) ?>
                 </a>
             <?php endif; ?>
@@ -142,12 +143,12 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         <h1 class="page-title"><?= e($naslovStrani) ?></h1>
 
         <?php if (!$napakaBaze && !$kategorijaNiNajdena): ?>
-            <form method="get" action="index.php" class="sort-form">
+            <form method="get" action="index.php" class="sort-form" data-ajax>
                 <?php if ($izbranaKategorija !== null): ?>
                     <input type="hidden" name="kategorija" value="<?= (int) $izbranaKategorija['id_kategorije'] ?>">
                 <?php endif; ?>
                 <label for="catalog-sort">Razvrsti:</label>
-                <select id="catalog-sort" name="sort" class="sort-select" onchange="this.form.submit()">
+                <select id="catalog-sort" name="sort" class="sort-select" data-oddaj-ob-spremembi>
                     <?php foreach ($dovoljeniSorti as $kljuc =>$moznost): ?>
                         <option value="<?= e($kljuc) ?>" <?= $sortKey ===$kljuc ? 'selected' : '' ?>>
                             <?= e($moznost['oznaka']) ?>
@@ -170,7 +171,7 @@ require_once __DIR__ . '/../src/views/layout/header.php';
                     $podUrl .= '&sort=' . urlencode($sortKey);
                 }
                 ?>
-                <a href="<?= e($podUrl) ?>" class="subcat-chip"><?= e((string) $pod['naziv']) ?></a>
+                <a href="<?= e($podUrl) ?>" class="subcat-chip" data-ajax><?= e((string) $pod['naziv']) ?></a>
             <?php endforeach; ?>
         </div>
     <?php endif; ?>
@@ -179,7 +180,7 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         <p class="empty-msg">Artiklov trenutno ni mogoče naložiti. Poskusite znova pozneje.</p>
     <?php elseif ($kategorijaNiNajdena): ?>
         <p class="empty-msg">
-            Izbrana kategorija ne obstaja. <a href="index.php">Prikaži vse izdelke</a>.
+            Izbrana kategorija ne obstaja. <a href="index.php" data-ajax>Prikaži vse izdelke</a>.
         </p>
     <?php elseif (empty($artikli)): ?>
         <p class="empty-msg">V tej kategoriji trenutno ni aktivnih artiklov.</p>
