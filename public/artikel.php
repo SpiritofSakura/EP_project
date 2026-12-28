@@ -8,12 +8,10 @@ $pdo = db();
 $csrfToken = csrf_token();
 
 $kosaricaSporocilo = null;
-$kosaricaUspeh = ($_SESSION['kosarica_uspeh'] ?? false) === true;
 if (isset($_SESSION['kosarica_sporocilo']) && is_string($_SESSION['kosarica_sporocilo'])) {
     $kosaricaSporocilo = $_SESSION['kosarica_sporocilo'];
     unset($_SESSION['kosarica_sporocilo']);
 }
-unset($_SESSION['kosarica_uspeh']);
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $artikel = null;
@@ -73,7 +71,7 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         <a href="index.php" class="btn-details">Nazaj v katalog</a>
     <?php else: ?>
         <?php if ($kosaricaSporocilo !== null): ?>
-            <p class="<?= $kosaricaUspeh ? 'auth-success' : 'auth-error' ?>" role="status"><?= e($kosaricaSporocilo) ?></p>
+            <p class="auth-success" role="status"><?= e($kosaricaSporocilo) ?></p>
         <?php endif; ?>
 
         <div class="product-detail-layout">

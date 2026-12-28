@@ -5,7 +5,6 @@
     if (!del) {
         return;
     }
-    document.documentElement.classList.add('ajax-vmesnik');
     const prijava = document.currentScript.dataset.prijava;
 
     const obvestilo = document.createElement('p');
@@ -153,9 +152,13 @@
         }
     });
 
-    document.addEventListener('change', (dogodek) => {
-        if (dogodek.target.matches('select[data-oddaj-ob-spremembi]')) {
-            dogodek.target.form.requestSubmit();
+    document.addEventListener('focusout', (dogodek) => {
+        const polje = dogodek.target;
+        if (polje.matches('input[data-oddaj-ob-spremembi]') && polje.value !== polje.defaultValue) {
+            // Če uporabnik zapusti polje s klikom na drug gumb, naj se izvede tisto dejanje.
+            if (!dogodek.relatedTarget?.matches('button[type="submit"]:active')) {
+                polje.form?.requestSubmit();
+            }
         }
     });
 

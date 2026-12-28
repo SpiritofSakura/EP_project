@@ -30,38 +30,36 @@ require __DIR__ . '/../../src/views/layout/header.php';
         <?php endforeach; ?>
     </nav>
 
-    <div>
-        <?php if (!$narocila): ?>
-            <p class="empty-msg">Za izbrano stanje ni naročil.</p>
-        <?php else: ?>
-            <div class="cart-table-wrap">
-                <table class="cart-table">
-                    <thead>
+    <?php if (!$narocila): ?>
+        <p class="empty-msg">Za izbrano stanje ni naročil.</p>
+    <?php else: ?>
+        <div class="cart-table-wrap">
+            <table class="cart-table">
+                <thead>
+                    <tr>
+                        <th>Številka</th>
+                        <th>Datum oddaje</th>
+                        <th>Stranka</th>
+                        <th>Skupaj</th>
+                        <th>Pregled</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($narocila as $narocilo): ?>
                         <tr>
-                            <th>Številka</th>
-                            <th>Datum oddaje</th>
-                            <th>Stranka</th>
-                            <th>Skupaj</th>
-                            <th>Pregled</th>
+                            <td>#<?= (int) $narocilo['id_narocila'] ?></td>
+                            <td><?= date('d. m. Y H:i', strtotime($narocilo['datum'])) ?></td>
+                            <td><?= e($narocilo['ime'] . ' ' . $narocilo['priimek']) ?></td>
+                            <td class="seller-price"><?= cena_v_evrih($narocilo['skupaj']) ?></td>
+                            <td>
+                                <a class="btn-details" href="narocilo.php?id=<?= (int) $narocilo['id_narocila'] ?>">Podrobnosti</a>
+                            </td>
                         </tr>
-                    </thead>
-                    <tbody>
-                        <?php foreach ($narocila as $narocilo): ?>
-                            <tr>
-                                <td>#<?= (int) $narocilo['id_narocila'] ?></td>
-                                <td><?= date('d. m. Y H:i', strtotime($narocilo['datum'])) ?></td>
-                                <td><?= e($narocilo['ime'] . ' ' . $narocilo['priimek']) ?></td>
-                                <td class="seller-price"><?= cena_v_evrih($narocilo['skupaj']) ?></td>
-                                <td>
-                                    <a class="btn-details" href="narocilo.php?id=<?= (int) $narocilo['id_narocila'] ?>">Podrobnosti</a>
-                                </td>
-                            </tr>
-                        <?php endforeach; ?>
-                    </tbody>
-                </table>
-            </div>
-        <?php endif; ?>
-    </div>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
 </section>
 
 <?php require __DIR__ . '/../../src/views/layout/footer.php'; ?>

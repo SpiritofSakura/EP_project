@@ -148,14 +148,16 @@ require_once __DIR__ . '/../src/views/layout/header.php';
                     <input type="hidden" name="kategorija" value="<?= (int) $izbranaKategorija['id_kategorije'] ?>">
                 <?php endif; ?>
                 <label for="catalog-sort">Razvrsti:</label>
-                <select id="catalog-sort" name="sort" class="sort-select" data-oddaj-ob-spremembi>
+                <select id="catalog-sort" name="sort" class="sort-select" data-oddaj-ob-spremembi onchange="this.form.requestSubmit()">
                     <?php foreach ($dovoljeniSorti as $kljuc =>$moznost): ?>
                         <option value="<?= e($kljuc) ?>" <?= $sortKey ===$kljuc ? 'selected' : '' ?>>
                             <?= e($moznost['oznaka']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <button type="submit" class="btn-details sort-submit">Uporabi</button>
+                <noscript>
+                    <button type="submit" class="btn-details">Uporabi</button>
+                </noscript>
             </form>
         <?php endif; ?>
     </div>

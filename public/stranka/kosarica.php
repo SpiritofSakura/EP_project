@@ -82,8 +82,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         ':kolicina' => $dodanaKolicina,
                         ':dodaj' => $dodanaKolicina,
                     ]);
-                    $_SESSION['kosarica_sporocilo'] = 'Artikel je dodan v košarico.';
-                    $_SESSION['kosarica_uspeh'] = true;
                 } else {
                     $_SESSION['kosarica_sporocilo'] = 'Ta izdelek trenutno ni na voljo.';
                 }
@@ -223,8 +221,7 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                                         <input type="hidden" name="akcija" value="posodobi">
                                         <input type="hidden" name="id_artikla" value="<?= $p['id_artikla'] ?>">
-                                        <input type="number" name="kolicina" class="qty-input" id="kolicina-<?= $p['id_artikla'] ?>" value="<?= $p['kolicina'] ?>" min="1" max="99" aria-label="Količina" required>
-                                        <button type="submit" class="qty-btn qty-save" id="posodobi-<?= $p['id_artikla'] ?>">Shrani</button>
+                                        <input type="number" name="kolicina" class="qty-input" id="kolicina-<?= $p['id_artikla'] ?>" value="<?= $p['kolicina'] ?>" min="1" max="99" aria-label="Količina" data-oddaj-ob-spremembi required>
                                     </form>
                                     <form method="post" action="kosarica.php" data-ajax>
                                         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
