@@ -66,10 +66,13 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                         </a>
                         <a href="<?= $escBaseUrl ?>/stranka/moja-narocila.php">Moja naročila</a>
                         <a href="<?= $escBaseUrl ?>/stranka/profil.php">Profil</a>
-                        <span class="nav-user">Pozdravljen, <?= htmlspecialchars((string) ($_SESSION['ime'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
+                        <span class="nav-user">Pozdravljen, <?= htmlspecialchars((string) ($_SESSION['ime_priimek'] ?? $_SESSION['ime'] ?? ''), ENT_QUOTES, 'UTF-8') ?></span>
                         <a href="<?= $escBaseUrl ?>/auth/odjava.php" class="nav-cta">Odjava</a>
                     <?php elseif ($vloga === 2): ?>
-                        <a href="<?= $escBaseUrl ?>/prodajalec/index.php">Prodajalec</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/index.php">Artikli</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/narocila.php">Naročila</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/stranke.php">Stranke</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/profil.php">Profil</a>
                         <a href="<?= $escBaseUrl ?>/auth/odjava.php" class="nav-cta">Odjava</a>
                     <?php elseif ($vloga === 1): ?>
                         <a href="<?= $escBaseUrl ?>/admin/index.php">Administrator</a>

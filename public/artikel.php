@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../src/models/artikli.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $artikel = null;
@@ -12,21 +13,7 @@ if($neveljavenId) {
     http_response_code(400);
 } else{
     try {
-        $stm = db()->prepare('
-                SELECT a.id_artikla, a.naziv, a.opis, a.cena, k.naziv AS kategorija_naziv,
-                    ( SELECT s.id_slike 
-                      FROM slika_artikla s
-                      WHERE s.id_artikla = a.id_artikla
-                      ORDER BY s.glavna DESC, s.id_slike ASC
-                      LIMIT 1
-                    ) AS id_slike
-                FROM artikel a
-                LEFT JOIN kategorija k ON k.id_kategorije = a.id_kategorije
-                WHERE a.id_artikla = :id AND a.aktiven = 1
-                LIMIT 1
-        ');
-        $stm->execute([':id' => $id]);
-        $artikel = $stm->fetch(PDO::FETCH_OBJ) ?: null;
+        $artikel = aktivni_artikel(db(), $id);
         if ($artikel === null){
             http_response_code(404);
         }
