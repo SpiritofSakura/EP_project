@@ -2,29 +2,13 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../src/models/artikli.php';
 
 $artikli = [];
 $napakaBaze = false;
 
 try {
-    $sql = '
-        SELECT
-            a.id_artikla,
-            a.naziv,
-            a.opis,
-            a.cena,
-            (
-                SELECT s.id_slike
-                FROM slika_artikla s
-                WHERE s.id_artikla = a.id_artikla
-                ORDER BY s.glavna DESC, s.id_slike ASC
-                LIMIT 1
-            ) AS id_slike
-        FROM artikel a
-        WHERE a.aktiven = 1
-        ORDER BY a.id_artikla ASC
-    ';
-    $artikli = db()->query($sql)->fetchAll(PDO::FETCH_OBJ);
+    $artikli = aktivni_artikli(db());
 } catch (PDOException $e) {
     error_log('Napaka pri branju artiklov: ' . $e->getMessage());
     $napakaBaze = true;

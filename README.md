@@ -4,7 +4,9 @@ Skupinski projekt pri predmetu **Elektronsko poslovanje**: razvoj spletne prodaj
 
 Spletna trgovina je namenjena pregledu in iskanju artiklov po kategorijah, registraciji in prijavi strank, oddaji naročil ter upravljanju uporabnikov, artiklov in naročil. Razširjeni podatkovni model v2 predvideva tudi potrjevanje e-pošte, slike izdelkov, trajno košarico in ocenjevanje artiklov.
 
-Projekt je v razvojni fazi. Skupna MySQL baza je vzpostavljena; model v2 se v obstoječo bazo uvede z migracijo. Implementacija in integracijsko testiranje funkcionalnosti še sledita.
+Projekt je v razvoju. Skupna baza MySQL je vzpostavljena.
+
+**[Prodajalec – implementacija C2, C3 in C4](docs/prodajalec/README.md)** opisuje prijavo s certifikatom, upravljanje artiklov, naročil in strank ter urejanje profila. Na koncu so navodila za preizkus na testni bazi.
 
 ## Tehnologije
 

@@ -1,0 +1,93 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../src/models/artikli.php';
+
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+$artikel = null;
+$napakaBaze= false;
+$neveljavenId= ($id === false || $id === null || $id < 1);
+
+if($neveljavenId) {
+    http_response_code(400);
+} else{
+    try {
+        $artikel = aktivni_artikel(db(), $id);
+        if ($artikel === null){
+            http_response_code(404);
+        }
+    } catch (PDOException $e){
+        error_log('Napak pri branju artikla: '. $e->getMessage());
+        $napakaBaze = true;
+        http_response_code(500);
+    }
+}
+
+$pageTitle = $artikel !== null
+        ? $artikel->naziv . ' – TMG power'
+        : 'Artikel – TMG power';
+
+require_once __DIR__ . '/../src/views/layout/header.php';
+?>
+
+<section class="product-detail">
+    <p class="product-back">
+        <a href="index.php">&larr; Nazaj na izdelke</a>
+        <?php if ($artikel !== null && $artikel->kategorija_naziv !== null): ?>
+        / <?= htmlspecialchars((string) $artikel->kategorija_naziv, ENT_QUOTES, 'UTF-8') ?>
+        <?php endif; ?>
+    </p>
+    
+    <?php if ($napakaBaze): ?>
+        <p class="empty-msg"> Artikla trenutno ni mogoče naložiti. Poskusite znova pozneje.</p>
+    <?php elseif ($neveljavenId): ?>
+        <p class="empty-msg">Neveljaven ID artikla.</p>
+        <a href="index.php" class="btn-details">Nazaj v katalog</a>
+    <?php elseif($artikel === null): ?>
+        <p class="empty-msg">Artikel ne obstaja ali ni več na voljo.</p>
+        <a href="index.php" class="btn-details">Nazaj v katalog</a>
+    <?php else: ?>
+        <div class="product-detail-layout">
+            <?php if($artikel->id_slike !== null): ?>
+                <img src="slika.php?id=<?= (int) $artikel->id_slike ?>"
+                     alt="<?= htmlspecialchars((string) $artikel->naziv, ENT_QUOTES, 'UTF-8') ?>"
+                     class="product-detail-img">
+            <?php else: ?>
+                <div class="product-detail-img-placeholder">Slika artikla</div>
+            <?php endif; ?>
+            
+            <div class="product-detail-body">
+                <h1><?= htmlspecialchars((string) $artikel->naziv, ENT_QUOTES, 'UTF-8') ?></h1>  
+                <p class="product-detail-desc"><?= nl2br(htmlspecialchars((string) ($artikel->opis ?? ''), ENT_QUOTES, 'UTF-8')) ?></p>
+                <hr class="product-detail-divider">
+                <form method="post" action="stranka/kosarica.php">
+                    <input type="hidden" name="akcija" value="dodaj">
+                    <input type="hidden" name="id_artikla" value="<?= (int) $artikel->id_artikla ?>">
+                    
+                    <div class="qty-control">
+                        <button type="button" onclick="updateQty(-1)" aira-label="Zmanjšaj količino">&minus;</button>
+                        <input type="number" id="qty-input" name="kolicina" value="1" min="1" max="99" aria-label="Količina">
+                        <button type="button" onclick="updateQty(1)" aria-label="Povečaj količino">+</button>
+                    </div>
+                    
+                    <div class="product-detail-footer">
+                        <strong class="product-detail-price"><?= number_format((float) $artikel->cena, 2, ',', '.') ?> €</strong>
+                        <button type="submit" class="btn-details btn-add-cart"> Dodaj v košarico</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <script>
+            function updateQty(delta){
+                const input= document.getElementById('qty-input');
+                let value = (parseInt(input.value, 10) || 1) + delta;
+                if(value < 1) value = 1;
+                if(value > 99) value = 99;
+                input.value = value;
+            }
+        </script>
+    <?php endif; ?>
+</section>
+
+<?php require_once __DIR__ . '/../src/views/layout/footer.php'; ?>
