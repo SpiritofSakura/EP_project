@@ -100,3 +100,31 @@ Spremembe preveri na testni bazi, ker se na veji `prodajalec` shranjujejo v MySQ
 | V profilu poskusi shraniti dve različni novi gesli. | Obrazec opozori na neujemanje. Staro geslo ostane veljavno. |
 
 Artikle, naročila, stranke in profil sem preizkusil na ločenih lokalnih testnih podatkih. Ko bo v tej veji na voljo še Gašperjev del za oddajo naročila in zgodovino nakupov, moramo skupaj preveriti celoten nakup. Stranka odda naročilo, prodajalec ga obdela, stranka pa v zgodovini vidi novo stanje.
+
+## C5 – PHP/JSON API za Android
+
+Obe poti sta javni in ju pokličemo z metodo `GET`. Osnovni naslov je naslov HTTPS javnega dela trgovine, na primer `https://localhost/netbeans/EP_project/public/` na razvojnem računalniku. Na telefonu ali emulatorju uporabimo naslov istega strežnika, ki ga naprava lahko doseže in za katerega velja strežniški certifikat.
+
+| Pot glede na osnovni naslov | Odgovor |
+|---|---|
+| `api/artikli.php` | Objekt s poljem `artikli`, ki vsebuje seznam aktivnih artiklov. Če je katalog prazen, dobimo `{"artikli":[]}`. |
+| `api/artikel.php?id=1` | Objekt s poljem `artikel`. Poleg podatkov s seznama vsebuje še opis. |
+
+Primer odgovora za podrobnosti artikla
+
+```json
+{
+  "artikel": {
+    "id_artikla": 1,
+    "naziv": "Elastika za vadbo",
+    "cena": "12.50",
+    "kategorija": "Oprema za vadbo",
+    "id_slike": null,
+    "opis": "Elastika za vaje za moč in gibljivost."
+  }
+}
+```
+
+Android s seznama vzame `id_artikla` in ga pošlje strani za podrobnosti. Cena je decimalni niz v evrih. Če artikel ima sliko, njen celoštevilski `id_slike` uporabimo v poti `slika.php?id=...` glede na isti osnovni naslov.
+
+Ob uspehu dobimo status `200`. Ob napaki dobimo objekt s poljem `napaka`. Manjkajoči ali neveljavni ID vrne `400`, neaktiven ali neobstoječ artikel `404`, napačna metoda `405`, težava z bazo pa `500`.
