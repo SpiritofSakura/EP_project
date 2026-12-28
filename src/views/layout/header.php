@@ -143,8 +143,12 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                             <span class="nav-user">Pozdravljen, <?= e($imeUporabnika) ?></span>
                         <?php endif; ?>
                     <?php elseif ($vloga === ROLE_PRODAJALEC): ?>
-                        <a href="<?= $escBaseUrl ?>/prodajalec/index.php">Prodajalec</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/index.php">Artikli</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/narocila.php">Naročila</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/stranke.php">Stranke</a>
+                        <a href="<?= $escBaseUrl ?>/prodajalec/profil.php">Profil</a>
                     <?php elseif ($vloga === ROLE_ADMIN): ?>
+
                         <a href="<?= $escBaseUrl ?>/admin/index.php">Administrator</a>
                     <?php else: ?>
                         <a href="<?= $escBaseUrl ?>/auth/prijava.php">Prijava</a>

@@ -30,9 +30,10 @@ function loadEnv(string $path): void
             }
         }
         
-        if($name !== '' && !array_key_exists($name, $_ENV) && getenv($name) === false){
-            $_ENV[$name] = $value;
-            putenv("{$name}={$value}");
+        if ($name !== '' && !array_key_exists($name, $_ENV)) {
+            // Sočasne zahteve Apache si delijo okolje procesa, zato pišemo le v $_ENV.
+            $systemValue = getenv($name);
+            $_ENV[$name] = $systemValue === false ? $value : $systemValue;
         }
     }
 }
