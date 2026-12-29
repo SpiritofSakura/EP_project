@@ -73,16 +73,21 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         <?php endif; ?>
 
         <div class="product-detail-layout">
-            <div class="product-photos">
+            <div class="product-photos"<?= count($slike) > 1 ? ' data-galerija="' . $id . '"' : '' ?>>
                 <?php if ($prikazanaSlika !== null): ?>
-                    <img src="slika.php?id=<?= $prikazanaSlika ?>"
-                         alt="<?= e((string) $artikel->naziv) ?>"
-                         class="product-detail-img">
+                    <?php foreach ($slike as $indeks => $slika): ?>
+                        <?php $idSlike = (int) $slika['id_slike']; ?>
+                        <img <?= $idSlike === $prikazanaSlika ? 'src' : 'data-src' ?>="slika.php?id=<?= $idSlike ?>"
+                             alt="<?= e((string) $artikel->naziv) ?>"
+                             class="product-detail-img" data-velika-slika="<?= $idSlike ?>"
+                             <?= $indeks === 0 ? 'data-glavna-slika' : '' ?>
+                             <?= $idSlike !== $prikazanaSlika ? 'hidden' : '' ?>>
+                    <?php endforeach; ?>
                     <?php if (count($slike) > 1): ?>
                         <nav class="product-photo-links" aria-label="Slike artikla">
                             <?php foreach ($slike as $indeks => $slika): ?>
                                 <?php $idSlike = (int) $slika['id_slike']; ?>
-                                <a href="artikel.php?id=<?= $id ?>&amp;slika=<?= $idSlike ?>" id="prikazi-sliko-<?= $idSlike ?>" data-ajax
+                                <a href="artikel.php?id=<?= $id ?>&amp;slika=<?= $idSlike ?>" id="prikazi-sliko-<?= $idSlike ?>" data-izberi-sliko="<?= $idSlike ?>"
                                    aria-label="Prikaži sliko <?= $indeks + 1 ?>"<?= $idSlike === $prikazanaSlika ? ' aria-current="true"' : '' ?>>
                                     <img src="slika.php?id=<?= $idSlike ?>" alt="" loading="lazy">
                                 </a>
@@ -102,8 +107,8 @@ require_once __DIR__ . '/../src/views/layout/header.php';
                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="akcija" value="dodaj">
                     <input type="hidden" name="id_artikla" value="<?= (int) $artikel->id_artikla ?>">
-                    <?php if ($prikazanaSlika !== null && isset($_GET['slika'])): ?>
-                        <input type="hidden" name="slika" value="<?= $prikazanaSlika ?>">
+                    <?php if ($prikazanaSlika !== null): ?>
+                        <input type="hidden" name="slika" value="<?= isset($_GET['slika']) ? $prikazanaSlika : '' ?>">
                     <?php endif; ?>
 
                     <div class="qty-control">

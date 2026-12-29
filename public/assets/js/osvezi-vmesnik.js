@@ -14,6 +14,65 @@
     let zahteva = null;
     let shranjevanje = false;
     let osveziPoShranitvi = false;
+    let zadnjiIzborSlike = 0;
+
+    function preklopiSliko(url, izZgodovine = false) {
+        const galerija = del.querySelector('[data-galerija]');
+        if (!galerija || galerija.dataset.galerija !== url.searchParams.get('id')) {
+            return false;
+        }
+        if (shranjevanje) {
+            return false;
+        }
+
+        const slike = galerija.querySelectorAll('[data-velika-slika]');
+        const izbraniId = url.searchParams.get('slika');
+        const slika = Array.from(slike).find(element => element.dataset.velikaSlika === izbraniId)
+            || galerija.querySelector('[data-glavna-slika]');
+        const izbira = ++zadnjiIzborSlike;
+        obvestilo.classList.remove('auth-error');
+        obvestilo.textContent = '';
+
+        function prikaziIzbrano() {
+            if (izbira !== zadnjiIzborSlike || !slika.isConnected || shranjevanje) {
+                return;
+            }
+            for (const element of slike) {
+                element.hidden = element !== slika;
+            }
+            for (const povezava of galerija.querySelectorAll('[data-izberi-sliko]')) {
+                if (povezava.dataset.izberiSliko === slika.dataset.velikaSlika) {
+                    povezava.setAttribute('aria-current', 'true');
+                    obvestilo.textContent = povezava.getAttribute('aria-label');
+                } else {
+                    povezava.removeAttribute('aria-current');
+                }
+            }
+            del.querySelector('input[name="slika"]').value = izbraniId ? slika.dataset.velikaSlika : '';
+            if (!izZgodovine && url.href !== window.location.href) {
+                window.history.pushState(null, '', url);
+            }
+        }
+
+        if (!slika.hasAttribute('src')) {
+            slika.src = slika.dataset.src;
+        }
+        if (slika.complete && slika.naturalWidth > 0) {
+            prikaziIzbrano();
+        } else {
+            // Staro sliko pustimo vidno, dokler nova ni pripravljena za prikaz.
+            slika.decode().then(prikaziIzbrano).catch(() => {
+                if (slika.dataset.src && slika.naturalWidth === 0) {
+                    slika.removeAttribute('src');
+                }
+                if (izbira === zadnjiIzborSlike && slika.isConnected && !shranjevanje) {
+                    obvestilo.classList.add('auth-error');
+                    obvestilo.textContent = 'Slike ni mogoče prikazati. Osvežite stran in poskusite znova.';
+                }
+            });
+        }
+        return true;
+    }
 
     async function osvezi(url, podatki = null, izZgodovine = false) {
         if (shranjevanje) {
@@ -121,12 +180,15 @@
     }
 
     document.addEventListener('click', (dogodek) => {
-        const povezava = dogodek.target.closest('a[data-ajax]');
+        const povezava = dogodek.target.closest('a[data-ajax], a[data-izberi-sliko]');
         if (!povezava || dogodek.defaultPrevented || dogodek.button !== 0 || dogodek.ctrlKey || dogodek.metaKey || dogodek.shiftKey || dogodek.altKey) {
             return;
         }
         dogodek.preventDefault();
-        osvezi(new URL(povezava.href));
+        const url = new URL(povezava.href);
+        if (!povezava.hasAttribute('data-izberi-sliko') || !preklopiSliko(url)) {
+            osvezi(url);
+        }
     });
 
     document.addEventListener('submit', (dogodek) => {
@@ -163,6 +225,9 @@
     });
 
     window.addEventListener('popstate', () => {
-        osvezi(new URL(window.location.href), null, true);
+        const url = new URL(window.location.href);
+        if (!preklopiSliko(url, true)) {
+            osvezi(url, null, true);
+        }
     });
 })();

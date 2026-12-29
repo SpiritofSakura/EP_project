@@ -255,6 +255,10 @@ footer {
     display: block;
 }
 
+.product-detail-img[hidden] {
+    display: none;
+}
+
 
 .product-detail-img-placeholder {
     display: flex;

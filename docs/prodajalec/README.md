@@ -155,6 +155,6 @@ Obrazec uporablja `multipart/form-data`, zato PHP prejme datoteke v `$_FILES`. [
 
 Po preverjanju PHP v isti transakciji shrani artikel in njegove spremembe v tabeli `slika_artikla`. MySQL shrani vsebino slike v stolpcu `podatki`. Pri zamenjavi ostane ID slike enak. Če slika ne pripada artiklu ali shranjevanje ne uspe, se razveljavijo tudi spremembe podatkov artikla.
 
-Katalog in API uporabljata glavno sliko. V podrobnostih artikla lahko preklapljam med vsemi slikami. Slike deaktiviranega artikla so vidne v prodajalčevem obrazcu. Javni naslov slike jih takrat ne prikaže.
+Katalog in API uporabljata glavno sliko. V podrobnostih artikla JavaScript ob kliku na sličico zamenja samo veliko sliko. Trenutna ostane vidna, dokler nova ni pripravljena. Že odprte slike ostanejo na strani, zato jih pri ponovnem ogledu ni treba nalagati. Brez JavaScripta sličica odpre isto stran z izbrano sliko. Slike deaktiviranega artikla so vidne v prodajalčevem obrazcu. Javni naslov slike jih takrat ne prikaže.
 
 Za preizkus na testni bazi dodaj artikel z dvema slikama. Znova odpri urejanje, zamenjaj prvo in drugo nastavi kot glavno. Po shranjevanju preveri katalog in galerijo. Nato odstrani glavno sliko in preveri, ali preostala postane glavna.
