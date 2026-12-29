@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
+require_once __DIR__ . '/../src/models/slike.php';
+require_once __DIR__ . '/../src/helpers/slike.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, [
     'options' => ['min_range' => 1, 'max_range' => 4294967295],
@@ -12,25 +14,8 @@ if (!$id) {
 }
 
 try {
-    $stmt = db()->prepare('
-        SELECT s.podatki, s.mime_tip
-        FROM slika_artikla s
-        JOIN artikel a ON a.id_artikla = s.id_artikla
-        WHERE s.id_slike = :id AND a.aktiven = 1
-    ');
-    $stmt->execute(['id' => $id]);
-    $slika = $stmt->fetch();
+    prikazi_sliko(preberi_sliko_artikla(db(), $id));
 } catch (RuntimeException $e) {
     error_log('Napaka pri branju slike artikla: ' . $e->getMessage());
     http_response_code(500);
-    exit;
 }
-
-if (!$slika || !in_array($slika['mime_tip'], ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
-    http_response_code(404);
-    exit;
-}
-
-header('Content-Type: ' . $slika['mime_tip']);
-header('X-Content-Type-Options: nosniff');
-echo $slika['podatki'];

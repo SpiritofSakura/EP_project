@@ -89,7 +89,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 error_log('Napaka pri dodajanju v košarico: ' . $e->getMessage());$_SESSION['kosarica_sporocilo'] = 'Izdelka trenutno ni bilo mogoče dodati.';
             }
 
-            header('Location: ../artikel.php?id=' . $idArtikla, true, 303);
+            $idSlike = filter_input(INPUT_POST, 'slika', FILTER_VALIDATE_INT);
+            $urlArtikla = '../artikel.php?id=' . $idArtikla;
+            if ($idSlike && $idSlike > 0) {
+                $urlArtikla .= '&slika=' . $idSlike;
+            }
+            header('Location: ' . $urlArtikla, true, 303);
             exit;
         }
     }

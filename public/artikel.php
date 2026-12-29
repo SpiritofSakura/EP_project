@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../src/helpers/auth.php';
+require_once __DIR__ . '/../src/models/artikli.php';
+require_once __DIR__ . '/../src/models/slike.php';
 
 $pdo = db();
 $csrfToken = csrf_token();
@@ -15,6 +17,8 @@ if (isset($_SESSION['kosarica_sporocilo']) && is_string($_SESSION['kosarica_spor
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $artikel = null;
+$slike = [];
+$prikazanaSlika = null;
 $napakaBaze = false;
 $neveljavenId = ($id === false || $id === null || $id < 1);
 
@@ -22,22 +26,16 @@ if ($neveljavenId) {
     http_response_code(400);
 } else {
     try {
-        $stm = $pdo->prepare('
-            SELECT a.id_artikla, a.naziv, a.opis, a.cena, k.naziv AS kategorija_naziv,
-                (SELECT s.id_slike
-                 FROM slika_artikla s
-                 WHERE s.id_artikla = a.id_artikla
-                 ORDER BY s.glavna DESC, s.id_slike ASC
-                 LIMIT 1) AS id_slike
-            FROM artikel a
-            LEFT JOIN kategorija k ON k.id_kategorije = a.id_kategorije
-            WHERE a.id_artikla = :id AND a.aktiven = 1
-            LIMIT 1
-        ');
-        $stm->execute([':id' => $id]);
-        $artikel = $stm->fetch(PDO::FETCH_OBJ) ?: null;
+        $artikel = aktivni_artikel($pdo, $id);
         if ($artikel === null) {
             http_response_code(404);
+        } else {
+            $slike = slike_artikla($pdo, $id);
+            $idjiSlik = array_map('intval', array_column($slike, 'id_slike'));
+            $izbranaSlika = filter_input(INPUT_GET, 'slika', FILTER_VALIDATE_INT);
+            $prikazanaSlika = in_array($izbranaSlika, $idjiSlik, true)
+                ? $izbranaSlika
+                : ($idjiSlik[0] ?? null);
         }
     } catch (PDOException $e) {
         error_log('Napaka pri branju artikla: ' . $e->getMessage());
@@ -75,13 +73,26 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         <?php endif; ?>
 
         <div class="product-detail-layout">
-            <?php if ($artikel->id_slike !== null): ?>
-                <img src="slika.php?id=<?= (int) $artikel->id_slike ?>"
-                     alt="<?= e((string) $artikel->naziv) ?>"
-                     class="product-detail-img">
-            <?php else: ?>
-                <div class="product-detail-img-placeholder">Slika artikla</div>
-            <?php endif; ?>
+            <div class="product-photos">
+                <?php if ($prikazanaSlika !== null): ?>
+                    <img src="slika.php?id=<?= $prikazanaSlika ?>"
+                         alt="<?= e((string) $artikel->naziv) ?>"
+                         class="product-detail-img">
+                    <?php if (count($slike) > 1): ?>
+                        <nav class="product-photo-links" aria-label="Slike artikla">
+                            <?php foreach ($slike as $indeks => $slika): ?>
+                                <?php $idSlike = (int) $slika['id_slike']; ?>
+                                <a href="artikel.php?id=<?= $id ?>&amp;slika=<?= $idSlike ?>" id="prikazi-sliko-<?= $idSlike ?>" data-ajax
+                                   aria-label="Prikaži sliko <?= $indeks + 1 ?>"<?= $idSlike === $prikazanaSlika ? ' aria-current="true"' : '' ?>>
+                                    <img src="slika.php?id=<?= $idSlike ?>" alt="" loading="lazy">
+                                </a>
+                            <?php endforeach; ?>
+                        </nav>
+                    <?php endif; ?>
+                <?php else: ?>
+                    <div class="product-detail-img-placeholder">Slika artikla</div>
+                <?php endif; ?>
+            </div>
 
             <div class="product-detail-body">
                 <h1><?= e((string) $artikel->naziv) ?></h1>
@@ -91,6 +102,9 @@ require_once __DIR__ . '/../src/views/layout/header.php';
                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="akcija" value="dodaj">
                     <input type="hidden" name="id_artikla" value="<?= (int) $artikel->id_artikla ?>">
+                    <?php if ($prikazanaSlika !== null && isset($_GET['slika'])): ?>
+                        <input type="hidden" name="slika" value="<?= $prikazanaSlika ?>">
+                    <?php endif; ?>
 
                     <div class="qty-control">
                         <button type="button" onclick="updateQty(-1)" aria-label="Zmanjšaj količino">&minus;</button>

@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../src/helpers/prodajalec.php';
+require_once __DIR__ . '/../../src/helpers/slike.php';
+require_once __DIR__ . '/../../src/models/slike.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if ($id === false || ($id !== null && $id < 1)) {
@@ -47,6 +49,8 @@ if ($id !== null) {
 }
 
 $napake = [];
+$odstrani = [];
+$glavnaSlika = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $naziv = trim((string) filter_input(INPUT_POST, 'naziv'));
     $opis = trim((string) filter_input(INPUT_POST, 'opis'));
@@ -63,6 +67,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!$idKategorije || !isset($moznosti[$idKategorije])) {
         $napake[] = 'Izberite obstoječo kategorijo.';
+    }
+
+    $odstrani = filter_input(INPUT_POST, 'odstrani_slike', FILTER_VALIDATE_INT, FILTER_REQUIRE_ARRAY) ?? [];
+    $glavnaSlika = filter_input(INPUT_POST, 'glavna_slika', FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 0],
+    ]) ?? 0;
+    if (!is_array($odstrani) || in_array(false, $odstrani, true) || $glavnaSlika === false) {
+        $napake[] = 'Neveljavna izbira slike.';
+        $odstrani = [];
+        $glavnaSlika = 0;
+    }
+
+    $skupaj = 0;
+    try {
+        $nove = preberi_nalozene_slike($_FILES['nove_slike'] ?? [], $skupaj);
+        $zamenjave = preberi_nalozene_slike($_FILES['zamenjaj_sliko'] ?? [], $skupaj);
+    } catch (InvalidArgumentException $e) {
+        $napake[] = $e->getMessage();
     }
 
     if (!$napake) {
@@ -87,21 +109,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         try {
+            $pdo->beginTransaction();
+            if ($id !== null) {
+                // Urejanja istega artikla počakajo, da se prejšnje shranjevanje konča.
+                $zaklep = $pdo->prepare('SELECT id_artikla FROM artikel WHERE id_artikla = :id FOR UPDATE');
+                $zaklep->execute(['id' => $id]);
+                if (!$zaklep->fetchColumn()) {
+                    $pdo->rollBack();
+                    auth_deny_access(404, 'Artikel ne obstaja več.');
+                }
+            }
             $stmt->execute($parametri);
+            $idArtikla = $id ?? (int) $pdo->lastInsertId();
+            shrani_slike_artikla($pdo, $idArtikla, $nove, $zamenjave, array_unique($odstrani), $glavnaSlika);
+            $pdo->commit();
             $_SESSION['obvestilo_kataloga'] = $id === null ? 'Artikel je dodan.' : 'Spremembe artikla so shranjene.';
             header('Location: index.php', true, 303);
             exit;
-        } catch (PDOException $e) {
-            if (($e->errorInfo[1] ?? null) !== 1452) {
-                throw $e;
+        } catch (InvalidArgumentException | PDOException $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
             }
-            $napake[] = 'Izbrana kategorija ni več na voljo. Izberite drugo kategorijo.';
-            unset($moznosti[$idKategorije]);
+            if ($e instanceof InvalidArgumentException) {
+                $napake[] = $e->getMessage();
+            } elseif (($e->errorInfo[1] ?? null) === 1452) {
+                $napake[] = 'Izbrana kategorija ni več na voljo. Izberite drugo kategorijo.';
+                unset($moznosti[$idKategorije]);
+            } else {
+                error_log('Napaka pri shranjevanju artikla: ' . $e->getMessage());
+                $napake[] = 'Sprememb artikla trenutno ni mogoče shraniti.';
+                http_response_code(500);
+            }
         }
     }
-    http_response_code(422);
+    if (http_response_code() !== 500) {
+        http_response_code(422);
+    }
 }
 
+$slike = $id !== null ? slike_artikla($pdo, $id) : [];
 $pageTitle = $id === null ? 'Dodaj artikel' : 'Uredi artikel';
 $urlObrazca = $id === null ? 'artikel.php' : 'artikel.php?id=' . $id;
 require __DIR__ . '/../../src/views/layout/header.php';
@@ -122,7 +168,7 @@ require __DIR__ . '/../../src/views/layout/header.php';
         </ul>
     <?php endif; ?>
 
-    <form method="post" action="<?= e($urlObrazca) ?>" class="auth-card auth-form">
+    <form method="post" action="<?= e($urlObrazca) ?>" enctype="multipart/form-data" class="auth-card auth-form">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
         <div class="form-group">
             <label for="naziv">Naziv</label>
@@ -149,6 +195,9 @@ require __DIR__ . '/../../src/views/layout/header.php';
                 </select>
             </div>
         </div>
+
+        <?php require __DIR__ . '/../../src/views/prodajalec/slike-artikla.php'; ?>
+
         <button type="submit" class="btn-details btn-submit"<?= !$moznosti ? ' disabled' : '' ?>>
             <?= $id === null ? 'Dodaj artikel' : 'Shrani spremembe' ?>
         </button>

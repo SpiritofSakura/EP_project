@@ -43,7 +43,7 @@ Vnesem naziv, opis, ceno in kategorijo. Cena je lahko zapisana kot `12,50` ali `
 
 Pri deaktivaciji se v tabeli `artikel` spremeni samo `aktiven` na `0`. Artikel lahko pozneje spet aktiviram. V javnem katalogu se medtem ne prikaže, v preteklih naročilih pa ostane viden.
 
-Skupni poizvedbi sta v [artikli.php](../../src/models/artikli.php). Funkcijo `aktivni_artikli()` uporablja [javni katalog](../../public/index.php), funkcijo `aktivni_artikel()` pa [stran posameznega artikla](../../public/artikel.php). Obe izbereta glavno sliko, če ta ni označena, pa sliko z najmanjšim ID-jem. V tej različici prodajalec izbira med obstoječimi kategorijami. Dodajanje kategorij in nalaganje slik prek obrazca še nista vključena.
+Skupni poizvedbi za aktivne artikle sta v [artikli.php](../../src/models/artikli.php). Uporablja ju API. Funkcijo `aktivni_artikel()` uporablja tudi [stran posameznega artikla](../../public/artikel.php). Pri izbiri kategorije lahko prodajalec uporabi obstoječe kategorije.
 
 ## C3 – Naročila
 
@@ -146,3 +146,15 @@ Prijava, sprememba gesla, oddaja naročila in prehodi med stranmi uporabljajo ob
 Če med nalaganjem izberem drug filter, JavaScript prekine prejšnje branje in prikaže zadnjo izbiro. Pri shranjevanju počaka na odgovor in z drugim klikom ne pošlje še iste zahteve. Če povezava odpove med shranjevanjem, moram pred ponovnim poskusom preveriti stanje, ker je strežnik spremembo morda že shranil.
 
 Za preizkus na testni bazi dodaj artikel v košarico, spremeni količino in preveri, ali se hkrati osvežita znesek in števec. Pri prodajalcu izberi **Aktivni**, deaktiviraj testni artikel in ga pod **Neaktivni** znova aktiviraj.
+
+## V2 – Več slik na artikel
+
+V istem [obrazcu za artikel](../../public/prodajalec/artikel.php) lahko pri dodajanju ali urejanju izberem več datotek. Pri že shranjeni sliki lahko izberem drugo datoteko za zamenjavo ali označim odstranitev. V seznamu **Glavna slika** lahko izberem katerokoli shranjeno sliko. Če izberem **Samodejno**, se ohrani trenutna glavna slika. Pri novem artiklu ali po odstranitvi glavne se izbere prva preostala slika.
+
+Obrazec uporablja `multipart/form-data`, zato PHP prejme datoteke v `$_FILES`. [Preverjanje datotek](../../src/helpers/slike.php) preveri velikost, mere in tip iz vsebine. Sprejme JPG, PNG, WebP in GIF. Dodam lahko do osem slik na artikel, največ 2 MB na datoteko in 6 MB v enem shranjevanju. PHP potrebuje vklopljen `fileinfo`, `upload_max_filesize` vsaj 2 MB in `post_max_size` vsaj 8 MB.
+
+Po preverjanju PHP v isti transakciji shrani artikel in njegove spremembe v tabeli `slika_artikla`. MySQL shrani vsebino slike v stolpcu `podatki`. Pri zamenjavi ostane ID slike enak. Če slika ne pripada artiklu ali shranjevanje ne uspe, se razveljavijo tudi spremembe podatkov artikla.
+
+Katalog in API uporabljata glavno sliko. V podrobnostih artikla lahko preklapljam med vsemi slikami. Slike deaktiviranega artikla so vidne v prodajalčevem obrazcu. Javni naslov slike jih takrat ne prikaže.
+
+Za preizkus na testni bazi dodaj artikel z dvema slikama. Znova odpri urejanje, zamenjaj prvo in drugo nastavi kot glavno. Po shranjevanju preveri katalog in galerijo. Nato odstrani glavno sliko in preveri, ali preostala postane glavna.
