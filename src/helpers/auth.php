@@ -123,6 +123,37 @@ function get_client_cert_fingerprint(): ?string
     return preg_match('/\A[0-9a-f]{64}\z/', $fingerprint) === 1 ? $fingerprint : null;
 }
 
+/**
+ * Vrne SHA-256 prstni odtis in osnovne atribute predloženega veljavnega certifikata X.509.
+ *
+ * @return ?array{fingerprint: string, cn: string, email: string}
+ */
+function get_client_cert_metadata(): ?array
+{
+    $fingerprint = get_client_cert_fingerprint();
+    if ($fingerprint === null) {
+        return null;
+    }
+
+    $pem = (string) ($_SERVER['SSL_CLIENT_CERT'] ?? '');
+    $parsed = $pem !== '' ? @openssl_x509_parse($pem) : false;
+    $subject = (is_array($parsed) && isset($parsed['subject']) && is_array($parsed['subject']))
+        ? $parsed['subject']
+        : [];
+
+    $cnRaw = $subject['CN'] ?? ($_SERVER['SSL_CLIENT_S_DN_CN'] ?? '');
+    $emailRaw = $subject['emailAddress'] ?? ($_SERVER['SSL_CLIENT_S_DN_Email'] ?? '');
+
+    $cn = is_array($cnRaw) ? (string) reset($cnRaw) : (string) $cnRaw;
+    $email = is_array($emailRaw) ? (string) reset($emailRaw) : (string) $emailRaw;
+
+    return [
+        'fingerprint' => $fingerprint,
+        'cn' => trim($cn),
+        'email' => trim($email),
+    ];
+}
+
 function has_valid_staff_certificate(PDO $pdo, int $userId): bool
 {
     $fingerprint = get_client_cert_fingerprint();
@@ -144,6 +175,150 @@ function has_valid_staff_certificate(PDO $pdo, int $userId): bool
     ]);
 
     return (bool) $stmt->fetchColumn();
+}
+
+/**
+ * Poišče račun osebja izključno po predloženem veljavnem certifikatu X.509 (brez vnosa e-pošte).
+ *
+ * @return array{ok: bool, error: ?string, user: ?array<string, mixed>, cert: ?array{fingerprint: string, cn: string, email: string}}
+ */
+function find_staff_by_client_certificate(PDO $pdo): array
+{
+    $cert = get_client_cert_metadata();
+    if ($cert === null) {
+        return [
+            'ok' => false,
+            'error' => 'Osebni certifikat X.509 ni predložen ali ni veljaven.',
+            'user' => null,
+            'cert' => null,
+        ];
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT u.id_uporabnika, u.id_vloge, u.ime, u.priimek, u.email, u.email_potrjen, u.aktiven,
+                c.aktiven AS cert_aktiven
+         FROM certifikat c
+         INNER JOIN uporabnik u ON u.id_uporabnika = c.id_uporabnika
+         WHERE c.fingerprint = :fingerprint
+         LIMIT 1'
+    );
+    $stmt->execute([':fingerprint' => $cert['fingerprint']]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$row || !in_array((int) $row['id_vloge'], [ROLE_ADMIN, ROLE_PRODAJALEC], true)) {
+        return [
+            'ok' => false,
+            'error' => 'Predloženi osebni certifikat ni povezan z nobenim računom osebja.',
+            'user' => null,
+            'cert' => $cert,
+        ];
+    }
+
+    if ((int) $row['cert_aktiven'] !== 1) {
+        return [
+            'ok' => false,
+            'error' => 'Predloženi osebni certifikat je deaktiviran.',
+            'user' => null,
+            'cert' => $cert,
+        ];
+    }
+
+    if ((int) $row['aktiven'] !== 1) {
+        return [
+            'ok' => false,
+            'error' => 'Uporabniški račun je deaktiviran.',
+            'user' => null,
+            'cert' => $cert,
+        ];
+    }
+
+    unset($row['cert_aktiven']);
+
+    return [
+        'ok' => true,
+        'error' => null,
+        'user' => $row,
+        'cert' => $cert,
+    ];
+}
+
+/**
+ * Prijava osebja (administrator ali prodajalec) z osebnim certifikatom X.509 in geslom (brez e-pošte).
+ *
+ * @return array{ok: bool, error: ?string, user: ?array<string, mixed>}
+ */
+function attempt_staff_cert_login(PDO $pdo, string $password): array
+{
+    auth_start_session();
+
+    if ($password === '') {
+        return ['ok' => false, 'error' => 'Vnesite geslo.', 'user' => null];
+    }
+
+    $cert = get_client_cert_metadata();
+    if ($cert === null) {
+        return [
+            'ok' => false,
+            'error' => 'Za prijavo osebja je zahtevan veljaven osebni certifikat X.509 prek HTTPS.',
+            'user' => null,
+        ];
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT u.id_uporabnika, u.id_vloge, u.ime, u.priimek, u.email, u.geslo_hash, u.email_potrjen, u.aktiven,
+                c.aktiven AS cert_aktiven
+         FROM certifikat c
+         INNER JOIN uporabnik u ON u.id_uporabnika = c.id_uporabnika
+         WHERE c.fingerprint = :fingerprint
+         LIMIT 1'
+    );
+    $stmt->execute([':fingerprint' => $cert['fingerprint']]);
+    $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$user || !in_array((int) $user['id_vloge'], [ROLE_ADMIN, ROLE_PRODAJALEC], true)) {
+        return [
+            'ok' => false,
+            'error' => 'Predloženi osebni certifikat ni povezan z nobenim računom osebja.',
+            'user' => null,
+        ];
+    }
+
+    if ((int) $user['cert_aktiven'] !== 1) {
+        return ['ok' => false, 'error' => 'Predloženi osebni certifikat je deaktiviran.', 'user' => null];
+    }
+
+    if ((int) $user['aktiven'] !== 1) {
+        return ['ok' => false, 'error' => 'Uporabniški račun je deaktiviran.', 'user' => null];
+    }
+
+    $storedHash = (string) $user['geslo_hash'];
+    if (!password_verify($password, $storedHash)) {
+        return ['ok' => false, 'error' => 'Napačno geslo.', 'user' => null];
+    }
+
+    $roleId = (int) $user['id_vloge'];
+    $userId = (int) $user['id_uporabnika'];
+
+    if (password_needs_rehash($storedHash, PASSWORD_DEFAULT)) {
+        $rehashStmt = $pdo->prepare(
+            'UPDATE uporabnik SET geslo_hash = :geslo_hash WHERE id_uporabnika = :id_uporabnika'
+        );
+        $rehashStmt->execute([
+            ':geslo_hash' => hash_password($password),
+            ':id_uporabnika' => $userId,
+        ]);
+    }
+
+    unset($user['geslo_hash'], $user['cert_aktiven']);
+
+    session_regenerate_id(true);
+    $_SESSION['id_uporabnika'] = $userId;
+    $_SESSION['id_vloge'] = $roleId;
+    $_SESSION['ime'] = (string) $user['ime'];
+    $_SESSION['ime_priimek'] = $user['ime'] . ' ' . $user['priimek'];
+    $_SESSION['last_activity'] = time();
+
+    return ['ok' => true, 'error' => null, 'user' => $user];
 }
 
 /**
@@ -191,7 +366,7 @@ function attempt_login(PDO $pdo, string $email, string $password): array
         if (!has_valid_staff_certificate($pdo, $userId)) {
             return [
                 'ok' => false,
-                'error' => 'Za prijavo osebja je zahtevan veljaven in aktiven osebni certifikat X.509 prek HTTPS.',
+                'error' => 'Za prijavo osebja uporabite gumb »Prijava za osebje« z veljavnim osebnim certifikatom X.509.',
                 'user' => null,
             ];
         }
@@ -212,6 +387,7 @@ function attempt_login(PDO $pdo, string $email, string $password): array
     session_regenerate_id(true);
     $_SESSION['id_uporabnika'] = $userId;
     $_SESSION['id_vloge'] = $roleId; // int, ker header.php preverja z ===
+    $_SESSION['ime'] = (string) $user['ime'];
     $_SESSION['ime_priimek'] = $user['ime'] . ' ' . $user['priimek'];
     $_SESSION['last_activity'] = time();
 
@@ -280,6 +456,7 @@ function current_user(PDO $pdo): ?array
     }
 
     $_SESSION['id_vloge'] = $roleId;
+    $_SESSION['ime'] = (string) $user['ime'];
     $_SESSION['ime_priimek'] = $user['ime'] . ' ' . $user['priimek'];
     $_SESSION['last_activity'] = time();
 

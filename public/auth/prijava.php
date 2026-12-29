@@ -10,7 +10,18 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
 
 auth_start_session();
+
+// Če je osebje že prijavljeno, ga preusmeri na zaščiteno pot (kjer Apache in require_role preverita certifikat)
+$sessionRole = isset($_SESSION['id_uporabnika'], $_SESSION['id_vloge'])
+    ? (int) $_SESSION['id_vloge']
+    : null;
+if (in_array($sessionRole, [ROLE_ADMIN, ROLE_PRODAJALEC], true)) {
+    header('Location: ' . redirect_for_role($sessionRole));
+    exit;
+}
+
 $error = null;
+$showLogoutToast = (($_GET['odjava'] ?? '') === 'osebje');
 $email = '';
 $napakaBaze = false;
 
@@ -44,7 +55,6 @@ try {
     $napakaBaze = true;
 }
 
-$certDetected = get_client_cert_fingerprint() !== null;
 $pageTitle = 'Prijava – TMG power';
 require __DIR__ . '/../../src/views/layout/header.php';
 ?>
@@ -52,10 +62,27 @@ require __DIR__ . '/../../src/views/layout/header.php';
 <section class="auth-page">
     <div class="auth-card">
         <h1>Prijava</h1>
-        <p class="auth-subtitle">
-            Osebni certifikat X.509:
-            <strong><?= $certDetected ? 'Zaznan (veljaven)' : 'Ni predložen (prijava za stranke)' ?></strong>
-        </p>
+        <p class="auth-subtitle">Prijava za stranke z e-pošto in geslom.</p>
+
+        <?php if ($showLogoutToast): ?>
+            <div id="logout-toast" role="status" aria-live="polite" style="position:fixed; top:1.25rem; left:50%; transform:translateX(-50%); background:#1e293b; color:#fff; padding:0.7rem 1.25rem; border-radius:8px; box-shadow:0 8px 24px rgba(0,0,0,0.2); z-index:9999; font-size:0.95rem; transition:opacity 0.35s ease, transform 0.35s ease;">
+                Uspešno ste se odjavili.
+            </div>
+            <script>
+                (function () {
+                    if (window.history && window.history.replaceState) {
+                        window.history.replaceState(null, '', window.location.pathname);
+                    }
+                    const toast = document.getElementById('logout-toast');
+                    if (!toast) return;
+                    setTimeout(function () {
+                        toast.style.opacity = '0';
+                        toast.style.transform = 'translate(-50%, -8px)';
+                        setTimeout(function () { toast.remove(); }, 350);
+                    }, 2000);
+                })();
+            </script>
+        <?php endif; ?>
 
         <?php if ($napakaBaze): ?>
             <p class="empty-msg" role="alert">Prijave trenutno ni mogoče izvesti. Poskusite znova pozneje.</p>
@@ -82,6 +109,16 @@ require __DIR__ . '/../../src/views/layout/header.php';
 
                 <button type="submit" class="btn-details btn-submit">Prijavi se</button>
             </form>
+
+            <hr style="margin: 1.5rem 0; opacity: 0.25;">
+
+            <div style="text-align: center;">
+                <p class="auth-subtitle" style="margin-bottom: 0.75rem;">Administrator ali prodajalec?</p>
+                <a href="prijava-osebje.php" class="btn-details" style="display: inline-block; width: 100%; text-align: center; box-sizing: border-box;">
+                    Prijava za osebje (certifikat X.509)
+                </a>
+            </div>
+
             <p class="auth-footer-link">Še nimate računa? <a href="registracija.php">Registrirajte se</a></p>
         <?php endif; ?>
     </div>

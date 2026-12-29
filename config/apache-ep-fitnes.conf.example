@@ -7,6 +7,10 @@
     ServerName localhost
     DocumentRoot /POT/DO/EP_project/public
 
+    <IfModule mod_http2.c>
+        Protocols http/1.1
+    </IfModule>
+
     <Directory /POT/DO/EP_project/public>
         Options -Indexes +FollowSymLinks
         AllowOverride All
@@ -18,13 +22,21 @@
     </FilesMatch>
 
     SSLEngine on
-    SSLCertificateFile /etc/apache2/ssl/ep-fitnes/server.crt
-    SSLCertificateKeyFile /etc/apache2/ssl/ep-fitnes/server.key
-    SSLCACertificateFile /etc/apache2/ssl/ep-fitnes/ca.crt
+    SSLProtocol -all +TLSv1.2
+    SSLCertificateFile /etc/apache2/ssl/localhost.pem
+    SSLCACertificateFile /etc/apache2/ssl/TMG_CA.crt
+    SSLCARevocationFile /etc/apache2/ssl/TMG_CA.crl
+    SSLCARevocationCheck chain
+    SSLSessionTickets off
 
-    SSLVerifyClient optional
+    SSLVerifyClient none
     SSLVerifyDepth 1
     SSLOptions +StdEnvVars +ExportCertData
+
+    <LocationMatch "^/(auth/prijava-osebje\.php|admin(/|$)|prodajalec(/|$))">
+        SSLVerifyClient require
+        SSLRenegBufferSize 10486000
+    </LocationMatch>
 
     ErrorLog ${APACHE_LOG_DIR}/ep-fitnes-error.log
     CustomLog ${APACHE_LOG_DIR}/ep-fitnes-access.log combined
