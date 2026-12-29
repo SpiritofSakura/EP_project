@@ -7,7 +7,7 @@ const ROLE_PRODAJALEC = 2;
 const ROLE_STRANKA = 3;
 
 const SESSION_IDLE_TIMEOUT = 1800; // 30 minut neaktivnosti
-const AUTH_REQUIRE_EMAIL_VERIFICATION = false; // 1. faza: potrditev e-pošte je razširjena storitev
+const AUTH_REQUIRE_EMAIL_VERIFICATION = true; // 1. faza: potrditev e-pošte je razširjena storitev
 
 function auth_start_session(): void
 {

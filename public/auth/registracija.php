@@ -5,11 +5,16 @@ ini_set('pcre.jit', '0');
 require_once __DIR__ . '/../../config/db.php';
 require_once __DIR__ . '/../../src/helpers/auth.php';
 require_once __DIR__ . '/../../src/helpers/users.php';
+require_once __DIR__ . '/../../src/helpers/captcha.php';
+require_once __DIR__ . '/../../src/helpers/email_verification.php';
+
+auth_start_session();
 
 $pdo = db();
 $napakaBaze = false;
 $napaka = '';
 $uspeh = false;
+$mailNapaka = '';
 
 $ime = '';
 $priimek = '';
@@ -42,30 +47,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ulica = trim((string) ($_POST['ulica'] ?? ''));
         $hisnaStevilka = trim((string) ($_POST['hisna_stevilka'] ?? ''));
         $postnaStevilka = trim((string) ($_POST['postna_stevilka'] ?? ''));
+        $captchaInput = (string) ($_POST['captcha'] ?? '');
 
-        try {
-            $rezultat = user_register_customer(
-                $pdo,
-                $ime,
-                $priimek,
-                $email,
-                $geslo,
-                $gesloPotrdi,
-                [
-                    'ulica' => $ulica,
-                    'hisna_stevilka' => $hisnaStevilka,
-                    'postna_stevilka' => $postnaStevilka,
-                ]
-            );
+        if (!captcha_verify($captchaInput)) {
+            $napaka = 'Varnostna koda (CAPTCHA) ni pravilna ali je potekla. Poskusite znova.';
+        } else {
+            try {
+                $rezultat = user_register_customer(
+                    $pdo,
+                    $ime,
+                    $priimek,
+                    $email,
+                    $geslo,
+                    $gesloPotrdi,
+                    [
+                        'ulica' => $ulica,
+                        'hisna_stevilka' => $hisnaStevilka,
+                        'postna_stevilka' => $postnaStevilka,
+                    ]
+                );
 
-            if ($rezultat['ok']) {
-                $uspeh = true;
-            } else {
-                $napaka = (string) ($rezultat['error'] ?? 'Registracije ni bilo mogoče izvesti.');
+                if ($rezultat['ok']) {
+                    $uspeh = true;
+                    $newUserId = (int) ($rezultat['id_uporabnika'] ?? $rezultat['user']['id_uporabnika'] ?? 0);
+                    $mailRes = email_verification_issue_and_send($pdo, $newUserId, $email, $ime);
+                    if (!$mailRes['ok']) {
+                        $mailNapaka = (string) ($mailRes['error'] ?? 'Potrditvenega e-poštnega sporočila ni bilo mogoče poslati.');
+                    }
+                } else {
+                    $napaka = (string) ($rezultat['error'] ?? 'Registracije ni bilo mogoče izvesti.');
+                }
+            } catch (PDOException $e) {
+                error_log('Napaka pri registraciji: ' . $e->getMessage());
+                $napakaBaze = true;
             }
-        } catch (PDOException $e) {
-            error_log('Napaka pri registraciji: ' . $e->getMessage());
-            $napakaBaze = true;
         }
     }
 }
@@ -83,8 +98,14 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
             <p class="empty-msg">Registracije trenutno ni mogoče izvesti. Poskusite znova pozneje.</p>
         <?php elseif ($uspeh): ?>
             <div class="auth-success">
-                <p>Registracija je bila uspešna. Zdaj se lahko prijavite.</p>
-                <a href="prijava.php" class="btn-details btn-submit">Naprej na prijavo</a>
+                <?php if ($mailNapaka === ''): ?>
+                    <p>Registracija je bila uspešna. Na naslov <strong><?= e($email) ?></strong> smo poslali potrditveno povezavo.</p>
+                    <p style="font-size: 0.9rem; color: #475569;">Pred prvo prijavo kliknite povezavo v e-pošti (preverite tudi neželeno pošto). Če je ne prejmete, jo lahko <a href="ponovno-poslji-potrditev.php">ponovno pošljete</a>.</p>
+                <?php else: ?>
+                    <p>Račun je ustvarjen, vendar potrditvenega e-poštnega sporočila trenutno ni bilo mogoče poslati: <?= e($mailNapaka) ?></p>
+                    <a href="ponovno-poslji-potrditev.php" class="btn-details btn-submit">Ponovno pošlji potrditveni e-mail</a>
+                <?php endif; ?>
+                <a href="prijava.php" class="btn-details btn-submit" style="margin-top: 0.5rem;">Naprej na prijavo</a>
             </div>
         <?php else: ?>
             <?php if ($napaka !== ''): ?>
@@ -147,6 +168,32 @@ require_once __DIR__ . '/../../src/views/layout/header.php';
                             </option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="captcha">Varnostna koda (CAPTCHA)</label>
+                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; flex-wrap: wrap;">
+                        <img id="captcha-img"
+                             src="captcha.php?r=<?= time() ?>"
+                             alt="Varnostna koda CAPTCHA"
+                             width="220"
+                             height="64"
+                             style="border-radius: 8px; display: block;">
+                        <button type="button"
+                                onclick="document.getElementById('captcha-img').src = 'captcha.php?r=' + Date.now(); const c = document.getElementById('captcha'); c.value = ''; c.focus();"
+                                style="padding: 0.5rem 0.75rem; cursor: pointer; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff;">
+                            ↻ Nova koda
+                        </button>
+                    </div>
+                    <input type="text"
+                           id="captcha"
+                           name="captcha"
+                           maxlength="6"
+                           autocomplete="off"
+                           spellcheck="false"
+                           placeholder="Prepišite 6 znakov s slike"
+                           style="text-transform: uppercase;"
+                           required>
                 </div>
 
                 <button type="submit" class="btn-details btn-submit">Registriraj se</button>
