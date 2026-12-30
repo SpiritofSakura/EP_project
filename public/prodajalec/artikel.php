@@ -17,7 +17,6 @@ $kategorije = $pdo->query('
     ORDER BY COALESCE(p.naziv, k.naziv), k.id_nadkategorije IS NOT NULL, k.naziv, k.id_kategorije
 ')->fetchAll();
 
-// Kategorije shranimo po ID-ju, da lahko preverimo izbiro iz obrazca.
 $moznosti = [];
 $idKategorije = null;
 foreach ($kategorije as $kategorija) {
@@ -56,12 +55,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $opis = trim((string) filter_input(INPUT_POST, 'opis'));
     $cena = trim((string) filter_input(INPUT_POST, 'cena'));
     $idKategorije = filter_input(INPUT_POST, 'id_kategorije', FILTER_VALIDATE_INT);
-    if ($naziv === '' || !mb_check_encoding($naziv, 'UTF-8') || mb_strlen($naziv, 'UTF-8') > 150) {
+
+    $veljavenUtf8Naziv = function_exists('mb_check_encoding')
+        ? mb_check_encoding($naziv, 'UTF-8')
+        : (preg_match('//u', $naziv) === 1);
+    $dolzinaNaziva = function_exists('mb_strlen')
+        ? mb_strlen($naziv, 'UTF-8')
+        : (int) preg_match_all('/./su', $naziv);
+    if ($naziv === '' || !$veljavenUtf8Naziv || $dolzinaNaziva > 150) {
         $napake[] = 'Vnesite naziv artikla z največ 150 znaki.';
     }
-    if ($opis === '' || !mb_check_encoding($opis, 'UTF-8') || strlen($opis) > 65535) {
+
+    $veljavenUtf8Opis = function_exists('mb_check_encoding')
+        ? mb_check_encoding($opis, 'UTF-8')
+        : (preg_match('//u', $opis) === 1);
+    if ($opis === '' || !$veljavenUtf8Opis || strlen($opis) > 65535) {
         $napake[] = 'Vnesite opis artikla. Opis je lahko dolg največ 65.535 bajtov.';
     }
+
     if (preg_match('/\A[0-9]{1,8}(?:[.,][0-9]{1,2})?\z/', $cena) !== 1) {
         $napake[] = 'Vnesite ceno med 0 in 99.999.999,99 z največ dvema decimalkama.';
     }
@@ -111,7 +122,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             $pdo->beginTransaction();
             if ($id !== null) {
-                // Urejanja istega artikla počakajo, da se prejšnje shranjevanje konča.
                 $zaklep = $pdo->prepare('SELECT id_artikla FROM artikel WHERE id_artikla = :id FOR UPDATE');
                 $zaklep->execute(['id' => $id]);
                 if (!$zaklep->fetchColumn()) {

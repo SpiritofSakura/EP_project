@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+ini_set('pcre.jit', '0');
 
 const ROLE_ADMIN = 1;
 const ROLE_PRODAJALEC = 2;

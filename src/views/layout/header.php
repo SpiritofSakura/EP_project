@@ -77,7 +77,6 @@ try {
         $navParent = $navRow['id_nadkategorije'] !== null ? (int) $navRow['id_nadkategorije'] : null;
 
         if ($navParent === null) {
-            // "Nerazvrščeno" (id = 1) skrijemo, če nima aktivnih artiklov.
             if ($navId === 1 && (int) $navRow['st_artiklov'] === 0) {
                 continue;
             }
@@ -111,6 +110,15 @@ if (
 }
 
 $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
+$headerIskalniNiz = '';
+if (
+    basename((string) ($_SERVER['SCRIPT_NAME'] ?? '')) === 'index.php'
+    && isset($_GET['q'])
+    && is_string($_GET['q'])
+) {
+    $headerIskalniNiz = trim($_GET['q']);
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="sl">
@@ -127,6 +135,20 @@ $oznakaKosarice = $stVKosarici > 9 ? '+9' : (string) $stVKosarici;
                 <a href="<?= $escBaseUrl ?>/index.php" class="logo-link" aria-label="TMG power - domača stran">
                     <img src="<?= $escBaseUrl ?>/assets/slike/TMG_logo.webp" alt="TMG power" class="logo-img">
                 </a>
+                <form method="get"
+                      action="<?= $escBaseUrl ?>/index.php"
+                      class="header-search-form"
+                      role="search"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>>
+                    <input
+                        type="search"
+                        name="q"
+                        value="<?= e($headerIskalniNiz) ?>"
+                        placeholder="Išči (npr. Elastika za vadbo)..."
+                        aria-label="Iskanje po artiklih"
+                        class="header-search-input"
+                    >
+                    <button type="submit" class="header-search-btn">Išči</button>
+                </form>
 
                 <nav class="main-nav" aria-label="Glavna navigacija">
                     <a href="<?= $escBaseUrl ?>/index.php"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>>Katalog</a>
