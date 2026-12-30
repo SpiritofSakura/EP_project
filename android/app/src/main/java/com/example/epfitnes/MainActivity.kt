@@ -1,11 +1,13 @@
 package com.example.epfitnes
 
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import com.example.epfitnes.ui.theme.EPFitnesTheme
 
 class MainActivity : ComponentActivity() {
@@ -14,17 +16,26 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             EPFitnesTheme {
-                val context = LocalContext.current
-                ArtikliScreen(
-                    onArtikelClick = { idArtikla ->
-                        // TODO (Tjaš - C6): odpri zaslon s podrobnostmi artikla in mu pošlji idArtikla
-                        Toast.makeText(
-                            context,
-                            "Izbran artikel ID: $idArtikla",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                var artikelId by rememberSaveable { mutableStateOf<Long?>(null) }
+                var odprtiNakupi by rememberSaveable { mutableStateOf(false) }
+                val stanje = rememberSaveableStateHolder()
+                val id = artikelId
+
+                BackHandler(enabled = id != null || odprtiNakupi) {
+                    artikelId = null
+                    odprtiNakupi = false
+                }
+
+                when {
+                    id != null -> key(id) { PodrobnostiArtiklaScreen(id) { artikelId = null } }
+                    odprtiNakupi -> NakupiScreen { odprtiNakupi = false }
+                    else -> stanje.SaveableStateProvider("katalog") {
+                        ArtikliScreen(
+                            onArtikelClick = { artikelId = it },
+                            onNakupiClick = { odprtiNakupi = true }
+                        )
                     }
-                )
+                }
             }
         }
     }

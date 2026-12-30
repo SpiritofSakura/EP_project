@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../src/helpers/api.php';
 require_once __DIR__ . '/../../src/models/artikli.php';
+require_once __DIR__ . '/../../src/models/slike.php';
 require_once __DIR__ . '/../../config/db.php';
 
 zahtevaj_get();
@@ -15,13 +16,15 @@ if (!$id) {
 }
 
 try {
-    $artikel = aktivni_artikel(db(), $id);
+    $pdo = db();
+    $artikel = aktivni_artikel($pdo, $id);
     if ($artikel === null) {
         poslji_json(['napaka' => 'Artikel ni na voljo.'], 404);
     }
 
     $podatki = artikel_za_api($artikel);
     $podatki['opis'] = $artikel->opis;
+    $podatki['slike'] = array_map('intval', array_column(slike_artikla($pdo, $id), 'id_slike'));
     poslji_json(['artikel' => $podatki]);
 } catch (RuntimeException $e) {
     error_log('API – podrobnosti artikla: ' . $e->getMessage());

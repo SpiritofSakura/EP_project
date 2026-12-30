@@ -67,3 +67,25 @@ function spremeni_status_narocila(PDO $pdo, int $id, string $novStatus): bool
     $stmt->execute(['nov' => $novStatus, 'id' => $id, 'prejsnji' => $prejsnjiStatus]);
     return $stmt->rowCount() === 1;
 }
+
+function nakupi_stranke(PDO $pdo, int $idStranke, ?int $idNarocila = null): array
+{
+    $sql = '
+        SELECT n.id_narocila, n.datum, n.status,
+               COALESCE(SUM(p.kolicina * p.cena_ob_nakupu), 0.00) AS skupaj
+        FROM narocilo n
+        LEFT JOIN postavka_narocila p ON p.id_narocila = n.id_narocila
+        WHERE n.id_stranke = :stranka
+    ';
+    $parametri = ['stranka' => $idStranke];
+    if ($idNarocila !== null) {
+        $sql .= ' AND n.id_narocila = :id';
+        $parametri['id'] = $idNarocila;
+    }
+    $sql .= ' GROUP BY n.id_narocila, n.datum, n.status
+              ORDER BY n.datum DESC, n.id_narocila DESC';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($parametri);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}

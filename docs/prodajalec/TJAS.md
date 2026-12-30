@@ -9,11 +9,12 @@ Pri predmetu Elektronsko poslovanje sem na veji `prodajalec` razširil podatkovn
 | [C3](#c3) | Pregled in obdelava oddanih naročil | Prodajalec → Naročila |
 | [C4](#c4) | Upravljanje strank in urejanje lastnih podatkov | Prodajalec → Stranke in Profil |
 | [C5](#c5) | Javni PHP/JSON API za seznam in podrobnosti artiklov | `public/api/` |
+| [C6, A3 in A6](#android) | Podrobnosti artikla, prikaz vseh slik in zgodovina nakupov | Android → Katalog in Moji nakupi |
 | [V1](#v1) | CSS, JavaScript, asinhrone zahteve in spremembe DOM | Katalog, košarica, strani stranke, prodajalca in administratorja |
 | [V2](#v2) | Shranjevanje, urejanje in prikaz več slik | Obrazec za artikel, katalog in galerija |
 | [Preizkus](#preizkus) | Primer poteka od vnosa artikla do obdelave naročila | Ločena testna baza |
 
-V1 in V2 v tem opisu spadata pod **uporabniški vmesnik**. Pri skupnih straneh opisujem svoje dopolnitve. Osnovni katalog, nakupni postopek, administracijo, prijavo in preverjanje certifikatov smo si v skupini razdelili. Za Android me po naši delitvi čakajo še **C6** (zaslon podrobnosti artikla) ter mobilni nalogi **A3 in A6**.
+V1 in V2 v tem opisu spadata pod **uporabniški vmesnik**. Pri skupnih straneh opisujem svoje dopolnitve. Osnovni katalog, nakupni postopek, administracijo, prijavo in preverjanje certifikatov smo si v skupini razdelili.
 
 ## C1
 
@@ -121,12 +122,13 @@ Primer odgovora za podrobnosti z izmišljenima ID-jema
     "cena": "8.50",
     "kategorija": "Bidoni",
     "id_slike": 42,
-    "opis": "Bidon za vadbo s prostornino 750 ml."
+    "opis": "Bidon za vadbo s prostornino 750 ml.",
+    "slike": [42, 43]
   }
 }
 ```
 
-Iz seznama vzamem `id_artikla` za prikaz podrobnosti. Za fotografijo uporabim `id_slike`, ki pripada glavni sliki. Če je vrednost `null`, klic za sliko izpustim. Cena je niz, zato se ohranita obe decimalni mesti. API trenutno vrne ID ene slike, spletna galerija pa zna prikazati vse slike artikla.
+Iz seznama vzamem `id_artikla` za prikaz podrobnosti. Polje `id_slike` vsebuje ID glavne slike ali `null`. Podrobnosti za Android vsebujejo še seznam `slike` z ID-ji vseh slik, glavna je prva.
 
 V [modelu artiklov](../../src/models/artikli.php) imata `aktivni_artikli()` in `aktivni_artikel()` skupno poizvedbo s pogojem `a.aktiven = 1`. Isti model uporabim tudi na spletni strani posameznega artikla. V [pomožnih funkcijah API-ja](../../src/helpers/api.php) pripravim polja odgovora, nastavim status HTTP in s `json_encode()` ustvarim JSON.
 
@@ -212,6 +214,14 @@ Pri prvi izvedbi je vsak klik na sličico znova prenesel HTML podrobnosti artikl
 Če je JavaScript izklopljen, sličica odpre povezavo oblike `artikel.php?id=17&slika=42`. PHP preveri, ali slika pripada artiklu. Če mu ne pripada, prikaže privzeto sliko.
 
 Za preizkus sem v skupno razvojno bazo dodal še po eno sliko za nahrbtnika **Crown Summit** in **Fusion**, torbo **Strive** ter **vadbeno žogo z ročajema**. Te štiri dodatne fotografije so v razvojni bazi. Pri svežem uvozu iz repozitorija lahko enak primer pripravim z dvema datotekama v prodajalčevem obrazcu.
+
+## Android
+
+- **C6.** Ob kliku v Florjanovem katalogu pošljem ID izbranega artikla na zaslon podrobnosti. Zaslon prebere podatke iz API-ja in prikaže naziv, kategorijo, ceno in opis.
+- **A3.** Na zaslonu podrobnosti iz seznama ID-jev slik sestavim galerijo. Ko uporabnik izbere naslednjo sliko, njen prikaz prenesem prek obstoječe poti `slika.php`.
+- **A6.** Pod **Moji nakupi** prikažem seznam naročil in ločen pogled s postavkami, količinami, cenami ob nakupu in končnim zneskom. API vzame ID stranke iz PHP-seje. Z istim ID-jem omeji seznam in preveri lastništvo posameznega naročila. Za prijavo v ta pogled uporabim obstoječe preverjanje računa stranke.
+
+Postopek za zagon z XAMPP in povezavo emulatorja je v [navodilih za Android](../../android/README.md).
 
 ## Preizkus
 

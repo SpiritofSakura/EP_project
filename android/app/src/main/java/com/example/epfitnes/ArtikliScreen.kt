@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -16,11 +17,12 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtikliScreen(
-    onArtikelClick: (Int) -> Unit,
+    onArtikelClick: (Long) -> Unit,
+    onNakupiClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var artikli by remember { mutableStateOf<List<Artikel>>(emptyList()) }
-    var izbranaKategorija by remember { mutableStateOf("Vse") }
+    var izbranaKategorija by rememberSaveable { mutableStateOf("Vse") }
     var nalaganje by remember { mutableStateOf(true) }
     var napaka by remember { mutableStateOf<String?>(null) }
 
@@ -32,8 +34,11 @@ fun ArtikliScreen(
             napaka = null
             try {
                 artikli = ApiClient.api.getArtikli().artikli
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                napaka = "Napaka pri nalaganju artiklov: ${e.localizedMessage ?: "Preveri povezavo."}"
+                android.util.Log.w("Katalog", "Branje kataloga ni uspelo", e)
+                napaka = sporociloNapake(e, "Artiklov ni mogoče naložiti.")
             } finally {
                 nalaganje = false
             }
@@ -55,7 +60,10 @@ fun ArtikliScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("EP Fitnes – Katalog") })
+            TopAppBar(
+                title = { Text("EP Fitnes – Katalog") },
+                actions = { TextButton(onClick = onNakupiClick) { Text("Moji nakupi") } }
+            )
         },
         modifier = modifier
     ) { innerPadding ->

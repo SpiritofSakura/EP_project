@@ -325,7 +325,7 @@ function attempt_staff_cert_login(PDO $pdo, string $password): array
 /**
  * @return array{ok: bool, error: ?string, user: ?array<string, mixed>}
  */
-function attempt_login(PDO $pdo, string $email, string $password): array
+function attempt_login(PDO $pdo, string $email, string $password, ?int $zahtevanaVloga = null): array
 {
     auth_start_session();
 
@@ -354,6 +354,9 @@ function attempt_login(PDO $pdo, string $email, string $password): array
 
     $roleId = (int) $user['id_vloge'];
     $userId = (int) $user['id_uporabnika'];
+    if ($zahtevanaVloga !== null && $roleId !== $zahtevanaVloga) {
+        return ['ok' => false, 'error' => 'Napačen e-poštni naslov ali geslo.', 'user' => null];
+    }
 
     if (AUTH_REQUIRE_EMAIL_VERIFICATION && $roleId === ROLE_STRANKA && (int) $user['email_potrjen'] !== 1) {
         return [

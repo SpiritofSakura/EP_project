@@ -1,6 +1,17 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val epApiBaseUrl = providers.gradleProperty("epApiBaseUrl")
+    .orElse("https://localhost:8443/netbeans/EP_project/public/")
+    .get()
+val epApiUri = URI(epApiBaseUrl)
+require(epApiUri.scheme == "https" && epApiUri.host != null && epApiUri.userInfo == null &&
+    epApiUri.query == null && epApiUri.fragment == null && epApiBaseUrl.endsWith("/")) {
+    "epApiBaseUrl mora biti naslov HTTPS z zaključno poševnico."
 }
 
 android {
@@ -17,6 +28,7 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "API_BASE_URL", "\"$epApiBaseUrl\"")
     }
 
     buildTypes {
@@ -33,6 +45,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
