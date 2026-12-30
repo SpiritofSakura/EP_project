@@ -140,6 +140,7 @@ if (
                       class="header-search-form"
                       role="search"<?= !empty($ajaxKatalog) ? ' data-ajax' : '' ?>>
                     <input
+                        id="iskanje-artiklov"<?= !empty($ajaxKatalog) ? ' data-osvezi-dodatek' : '' ?>
                         type="search"
                         name="q"
                         value="<?= e($headerIskalniNiz) ?>"

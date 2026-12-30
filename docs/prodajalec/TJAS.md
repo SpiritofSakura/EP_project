@@ -95,7 +95,8 @@ WHERE id_narocila = :id AND status = :prejsnji
 [Seznam strank](../../public/prodajalec/stranke.php) omejim na vlogo `ROLE_STRANKA`. Na [obrazcu za stranko](../../public/prodajalec/stranka.php) preverim vlogo tudi pri neposrednem odpiranju po ID-ju. Tako prodajalec prek tega obrazca ne more urejati računa administratorja ali drugega prodajalca.
 
 - **Dodajanje.** Vnesem ime, priimek, e-pošto, začetno geslo, ulico, hišno številko in pošto. Kličem `user_staff_create_customer()`, ki shrani račun in naslov v eni transakciji. Če shranjevanje naslova ne uspe, se razveljavi tudi vnos računa.
-- **Urejanje.** S funkcijo `user_staff_update()` posodobim podatke in naslov. Pri spremembi e-poštnega naslova ponastavim `email_potrjen`. Obstoječega gesla v obrazcu ne prikazujem.
+- **Urejanje.** S funkcijo `user_staff_update()` posodobim podatke in naslov. Pri spremembi e-poštnega naslova ponastavim `email_potrjen` in v isti transakciji razveljavim stare potrditvene povezave. Stranka lahko ob prijavi v spletni trgovini zahteva novo povezavo.
+- **Geslo stranke.** V ločen obrazec dvakrat vpišem novo geslo. Funkcija `user_staff_set_password()` preveri dovoljenja in veljavnost gesla ter shrani njegovo zgoščeno vrednost.
 - **Aktivnost.** Z `user_staff_set_active()` deaktiviram ali znova aktiviram stranko. Ob deaktivaciji ostanejo njena naročila v bazi.
 
 Na strani [Moj profil](../../public/prodajalec/profil.php) sta ločena obrazca. Prvi shrani ime, priimek in e-pošto. Drugi zahteva trenutno geslo in dva enaka vnosa novega gesla. ID prodajalca dobim iz prijavljene seje. Polja, ki se ponovijo pri profilu in stranki, sem združil v [skupno predlogo](../../src/views/prodajalec/osebni-podatki.php). Za preverjanje e-pošte, pošte, gesel in dovoljenj uporabljam [skupne funkcije ekipe](../../src/helpers/users.php).

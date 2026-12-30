@@ -323,7 +323,7 @@ function attempt_staff_cert_login(PDO $pdo, string $password): array
 }
 
 /**
- * @return array{ok: bool, error: ?string, user: ?array<string, mixed>}
+ * @return array{ok: bool, error: ?string, user: ?array<string, mixed>, email_nepotrjen?: bool}
  */
 function attempt_login(PDO $pdo, string $email, string $password, ?int $zahtevanaVloga = null): array
 {
@@ -361,7 +361,8 @@ function attempt_login(PDO $pdo, string $email, string $password, ?int $zahtevan
     if (AUTH_REQUIRE_EMAIL_VERIFICATION && $roleId === ROLE_STRANKA && (int) $user['email_potrjen'] !== 1) {
         return [
             'ok' => false,
-            'error' => 'Pred prvo prijavo morate potrditi svoj e-poštni naslov.',
+            'error' => 'Pred prijavo morate potrditi svoj e-poštni naslov.',
+            'email_nepotrjen' => true,
             'user' => null,
         ];
     }

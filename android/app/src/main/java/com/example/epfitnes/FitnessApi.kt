@@ -45,7 +45,7 @@ interface FitnessApi {
         @Field("csrf_token") csrfToken: String,
         @Field("email") email: String? = null,
         @Field("geslo") geslo: String? = null
-    )
+    ): SpremembaSejeResponse
 }
 
 // OkHttp shrani sejni piškotek samo v pomnilnik aplikacije.
@@ -54,13 +54,21 @@ private class SejniPiskotek : CookieJar {
 
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
-        val prejet = cookies.lastOrNull { it.name() == "PHPSESSID" } ?: return
-        piskotek = prejet.takeIf { it.expiresAt() > System.currentTimeMillis() }
+        for (cookie in cookies) {
+            if (cookie.name() == "PHPSESSID") {
+                piskotek = cookie
+            }
+        }
     }
 
     @Synchronized
-    override fun loadForRequest(url: HttpUrl): List<Cookie> =
-        listOfNotNull(piskotek?.takeIf { it.matches(url) && it.expiresAt() > System.currentTimeMillis() })
+    override fun loadForRequest(url: HttpUrl): List<Cookie> {
+        val seja = piskotek ?: return emptyList()
+        if (seja.expiresAt() <= System.currentTimeMillis() || !seja.matches(url)) {
+            return emptyList()
+        }
+        return listOf(seja)
+    }
 }
 
 object ApiClient {
@@ -76,6 +84,13 @@ object ApiClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(FitnessApi::class.java)
+    }
+
+    suspend fun spremeniSejo(dejanje: String, email: String? = null, geslo: String? = null) {
+        // Za prijavo in odjavo najprej pridobimo žeton trenutne PHP-seje.
+        val seja = api.getSeja()
+        val odgovor = api.spremeniSejo(dejanje, seja.csrf_token, email, geslo)
+        check(odgovor.ok)
     }
 }
 

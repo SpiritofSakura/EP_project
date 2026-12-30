@@ -23,8 +23,28 @@ $priimek = $stranka['priimek'] ?? '';
 $email = $stranka['email'] ?? '';
 $naslov = $stranka['naslov'] ?? ['ulica' => '', 'hisna_stevilka' => '', 'postna_stevilka' => ''];
 $napaka = '';
+$napakaGesla = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && filter_input(INPUT_POST, 'obrazec') === 'geslo') {
+    if ($id === null) {
+        auth_deny_access(400, 'Izberite obstoječo stranko.');
+    }
+
+    $novoGeslo = (string) filter_input(INPUT_POST, 'novo_geslo');
+    $ponovitev = (string) filter_input(INPUT_POST, 'ponovitev');
+    if ($novoGeslo !== $ponovitev) {
+        $napakaGesla = 'Vneseni gesli se ne ujemata.';
+    } else {
+        $rezultat = user_staff_set_password($pdo, $prodajalec, $id, $novoGeslo);
+        if ($rezultat['ok']) {
+            $_SESSION['obvestilo_stranke'] = 'Geslo stranke je spremenjeno.';
+            header('Location: stranke.php', true, 303);
+            exit;
+        }
+        $napakaGesla = $rezultat['error'];
+    }
+    http_response_code(422);
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ime = trim((string) filter_input(INPUT_POST, 'ime'));
     $priimek = trim((string) filter_input(INPUT_POST, 'priimek'));
     $email = trim((string) filter_input(INPUT_POST, 'email'));
@@ -39,9 +59,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $rezultat = user_staff_create_customer($pdo, $prodajalec, $ime, $priimek, $email, $geslo, $naslov, false);
     } else {
         $podatki = ['ime' => $ime, 'priimek' => $priimek, 'email' => $email];
-        if (user_normalize_email($email) !== user_normalize_email($stranka['email'])) {
-            $podatki['email_potrjen'] = false;
-        }
         $rezultat = user_staff_update($pdo, $prodajalec, $id, $podatki, $naslov);
     }
 
@@ -99,6 +116,26 @@ require __DIR__ . '/../../src/views/layout/header.php';
         </div>
         <button class="btn-details btn-submit"><?= $id === null ? 'Dodaj stranko' : 'Shrani spremembe' ?></button>
     </form>
+
+    <?php if ($id !== null): ?>
+        <form method="post" class="auth-card auth-form">
+            <h2>Sprememba gesla stranke</h2>
+            <?php if ($napakaGesla): ?>
+                <p class="auth-error" role="alert"><?= e($napakaGesla) ?></p>
+            <?php endif; ?>
+            <input type="hidden" name="obrazec" value="geslo">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <div class="form-group">
+                <label for="novo_geslo">Novo geslo (vsaj 8 znakov)</label>
+                <input id="novo_geslo" name="novo_geslo" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+            </div>
+            <div class="form-group">
+                <label for="ponovitev">Ponovite novo geslo</label>
+                <input id="ponovitev" name="ponovitev" type="password" minlength="8" maxlength="72" autocomplete="new-password" required>
+            </div>
+            <button class="btn-details btn-submit">Spremeni geslo stranke</button>
+        </form>
+    <?php endif; ?>
 </section>
 
 <?php require __DIR__ . '/../../src/views/layout/footer.php'; ?>

@@ -403,6 +403,25 @@ function user_register_customer(
  * 4. LASTNI PROFIL IN SPREMEMBA LASTNEGA GESLA (A, B, C)
  * ========================================================================== */
 
+// Pri urejanju profila in pri prodajalcu uporabimo isto pravilo za potrditev e-pošte.
+function user_customer_email_status( PDO $pdo, int $userId, string $email ): int
+{
+    $stmt = $pdo->prepare( 'SELECT email, email_potrjen FROM uporabnik WHERE id_uporabnika = ? FOR UPDATE' );
+    $stmt->execute( [$userId] );
+    $user = $stmt->fetch( PDO::FETCH_ASSOC );
+    if ( ! $user ) {
+        throw new RuntimeException( 'Stranka ne obstaja več.' );
+    }
+    if ( user_normalize_email( $user['email'] ) === $email ) {
+        return (int) $user['email_potrjen'];
+    }
+
+    // Povezave, poslane na prejšnji naslov, ne smejo potrditi novega.
+    $stmt = $pdo->prepare( 'UPDATE potrditveni_zeton SET uporabljen = 1 WHERE id_uporabnika = ? AND uporabljen = 0' );
+    $stmt->execute( [$userId] );
+    return 0;
+}
+
 function user_update_own_profile(
     PDO $pdo,
     array $actor,
@@ -444,10 +463,11 @@ function user_update_own_profile(
     }
 
     $emailChanged = user_normalize_email( (string) $existing['email'] ) !== $email;
-    $emailPotrjen = ( $emailChanged && $isCustomer ) ? 0 : (int) $existing['email_potrjen'];
-
     try {
-        user_run_in_transaction( $pdo, function ( PDO $tx ) use ( $userId, $ime, $priimek, $email, $emailPotrjen, $validatedAddress ): void {
+        user_run_in_transaction( $pdo, function ( PDO $tx ) use ( $userId, $ime, $priimek, $email, $existing, $isCustomer, $validatedAddress ): void {
+            $emailPotrjen = $isCustomer
+                ? user_customer_email_status( $tx, $userId, $email )
+                : (int) $existing['email_potrjen'];
             $stmt = $tx->prepare(
                 'UPDATE uporabnik
                  SET ime = :ime,
@@ -773,7 +793,10 @@ function user_staff_update(
     }
 
     try {
-        user_run_in_transaction( $pdo, function ( PDO $tx ) use ( $targetUserId, $ime, $priimek, $email, $emailPotrjen, $validatedAddress ): void {
+        user_run_in_transaction( $pdo, function ( PDO $tx ) use ( $targetUserId, $targetRoleId, $ime, $priimek, $email, $emailPotrjen, $validatedAddress ): void {
+            if ( $targetRoleId === ROLE_STRANKA ) {
+                $emailPotrjen = user_customer_email_status( $tx, $targetUserId, $email );
+            }
             $stmt = $tx->prepare(
                 'UPDATE uporabnik
                  SET ime = :ime,

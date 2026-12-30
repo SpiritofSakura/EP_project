@@ -14,21 +14,23 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
 fun PodrobnostiArtiklaScreen(id: Long, nazaj: () -> Unit) {
     ZaslonZNaslovom("Podrobnosti artikla", nazaj) {
-        NaloziPodatke("Artikla ni mogoče naložiti.", { ApiClient.api.getArtikel(id).artikel }) { artikel ->
+        NaloziPodatke(
+            privzetaNapaka = "Artikla ni mogoče naložiti.",
+            nalozi = { ApiClient.api.getArtikel(id).artikel }
+        ) { artikel ->
             Column(
                 modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(artikel.naziv, style = MaterialTheme.typography.headlineSmall)
                 Text(artikel.kategorija, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${artikel.cena} €", style = MaterialTheme.typography.titleLarge)
+                Text(evri(artikel.cena), style = MaterialTheme.typography.titleLarge)
                 Galerija(artikel.slike ?: listOfNotNull(artikel.id_slike), artikel.naziv)
                 Text(artikel.opis.orEmpty(), style = MaterialTheme.typography.bodyLarge)
             }
@@ -58,36 +60,31 @@ private fun Galerija(slike: List<Long>, naziv: String) {
 
 @Composable
 private fun SlikaArtikla(id: Long, opis: String) {
-    var poskus by remember(id) { mutableIntStateOf(0) }
-    var slika by remember(id, poskus) { mutableStateOf<ImageBitmap?>(null) }
-    var napaka by remember(id, poskus) { mutableStateOf(false) }
-
-    LaunchedEffect(id, poskus) {
-        try {
-            slika = withContext(Dispatchers.IO) {
-                val bajti = ApiClient.api.getSlika(id).use { it.bytes() }
-                val mere = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bajti, 0, bajti.size, mere)
-                val nastavitve = BitmapFactory.Options().apply { inSampleSize = 1 }
-                // Za prikaz na telefonu zadošča pomanjšana slika.
-                while (maxOf(mere.outWidth, mere.outHeight) / nastavitve.inSampleSize > 1600) {
-                    nastavitve.inSampleSize *= 2
-                }
-                BitmapFactory.decodeByteArray(bajti, 0, bajti.size, nastavitve)?.asImageBitmap()
-            }
-            napaka = slika == null
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            napaka = true
-        }
-    }
     Box(Modifier.fillMaxWidth().height(260.dp), contentAlignment = Alignment.Center) {
-        val pripravljena = slika
-        when {
-            pripravljena != null -> Image(pripravljena, opis, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            napaka -> ObvestiloSPonovitvijo("Slike ni mogoče prikazati.") { poskus++ }
-            else -> CircularProgressIndicator()
+        // Ob menjavi slike prekličemo prejšnje nalaganje.
+        key(id) {
+            NaloziPodatke(
+                privzetaNapaka = "Slike ni mogoče prikazati.",
+                nalozi = { naloziSliko(id) }
+            ) { slika ->
+                Image(slika, opis, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            }
         }
     }
+}
+
+private suspend fun naloziSliko(id: Long): ImageBitmap = withContext(Dispatchers.IO) {
+    val bajti = ApiClient.api.getSlika(id).use { it.bytes() }
+    val mere = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bajti, 0, bajti.size, mere)
+
+    // Večje slike pomanjšamo že pri branju, da na telefonu porabijo manj pomnilnika.
+    val nastavitve = BitmapFactory.Options().apply { inSampleSize = 1 }
+    val daljsaStranica = maxOf(mere.outWidth, mere.outHeight)
+    while (daljsaStranica / nastavitve.inSampleSize > 1600) {
+        nastavitve.inSampleSize *= 2
+    }
+
+    val slika = BitmapFactory.decodeByteArray(bajti, 0, bajti.size, nastavitve)
+    requireNotNull(slika).asImageBitmap()
 }

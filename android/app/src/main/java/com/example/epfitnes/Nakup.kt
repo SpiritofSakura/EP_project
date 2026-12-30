@@ -3,6 +3,7 @@ package com.example.epfitnes
 data class NakupiResponse(val nakupi: List<Nakup>)
 data class NakupResponse(val nakup: Nakup)
 data class SejaResponse(val csrf_token: String)
+data class SpremembaSejeResponse(val ok: Boolean)
 
 data class Nakup(
     val id_narocila: Long,
@@ -14,7 +15,7 @@ data class Nakup(
 
 data class PostavkaNakupa(
     val naziv: String,
-    val kolicina: Int,
+    val kolicina: Long,
     val cena_ob_nakupu: String,
     val znesek: String
 )

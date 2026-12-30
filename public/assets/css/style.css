@@ -1288,6 +1288,39 @@ button.nav-cta {
     opacity: 0.9;
 }
 
+@media (max-width: 900px) {
+    .header-inner {
+        flex-wrap: wrap;
+        gap: 0.75rem;
+    }
+
+    .header-search-form {
+        flex: 1 1 250px;
+        margin: 0;
+        min-width: 0;
+    }
+
+    .header-search-input {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .main-nav {
+        gap: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 560px) {
+    .site-header {
+        position: static;
+    }
+
+    .logo-img {
+        height: 56px;
+    }
+}
+
 /*galerija slik*/
 .product-photo-stage {
     position: relative;

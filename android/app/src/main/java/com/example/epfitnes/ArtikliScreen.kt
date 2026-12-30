@@ -12,7 +12,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -21,43 +20,6 @@ fun ArtikliScreen(
     onNakupiClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var artikli by remember { mutableStateOf<List<Artikel>>(emptyList()) }
-    var izbranaKategorija by rememberSaveable { mutableStateOf("Vse") }
-    var nalaganje by remember { mutableStateOf(true) }
-    var napaka by remember { mutableStateOf<String?>(null) }
-
-    val scope = rememberCoroutineScope()
-
-    fun naloziArtikle() {
-        scope.launch {
-            nalaganje = true
-            napaka = null
-            try {
-                artikli = ApiClient.api.getArtikli().artikli
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                android.util.Log.w("Katalog", "Branje kataloga ni uspelo", e)
-                napaka = sporociloNapake(e, "Artiklov ni mogoče naložiti.")
-            } finally {
-                nalaganje = false
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        naloziArtikle()
-    }
-
-    val kategorije = remember(artikli) {
-        listOf("Vse") + artikli.map { it.kategorija }.distinct().sorted()
-    }
-
-    val filtriraniArtikli = remember(artikli, izbranaKategorija) {
-        if (izbranaKategorija == "Vse") artikli
-        else artikli.filter { it.kategorija == izbranaKategorija }
-    }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -67,67 +29,59 @@ fun ArtikliScreen(
         },
         modifier = modifier
     ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+        Box(Modifier.fillMaxSize().padding(innerPadding)) {
+            NaloziPodatke(
+                privzetaNapaka = "Artiklov ni mogoče naložiti.",
+                nalozi = { ApiClient.api.getArtikli().artikli }
+            ) { artikli ->
+                if (artikli.isEmpty()) {
+                    Text("Trenutno ni aktivnih artiklov.", Modifier.align(Alignment.Center))
+                } else {
+                    SeznamArtiklov(artikli, onArtikelClick)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SeznamArtiklov(artikli: List<Artikel>, onArtikelClick: (Long) -> Unit) {
+    var kategorija by rememberSaveable { mutableStateOf("Vse") }
+    val kategorije = remember(artikli) {
+        listOf("Vse") + artikli.map { it.kategorija }.distinct().sorted()
+    }
+
+    // Med ogledom artikla lahko prodajalec umakne zadnji izdelek v kategoriji.
+    val izbranaKategorija = if (kategorija in kategorije) kategorija else "Vse"
+    val filtriraniArtikli = remember(artikli, izbranaKategorija) {
+        if (izbranaKategorija == "Vse") artikli
+        else artikli.filter { it.kategorija == izbranaKategorija }
+    }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            when {
-                nalaganje -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                }
+            items(kategorije) { moznost ->
+                FilterChip(
+                    selected = izbranaKategorija == moznost,
+                    onClick = { kategorija = moznost },
+                    label = { Text(moznost) }
+                )
+            }
+        }
 
-                napaka != null -> {
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(text = napaka!!, color = MaterialTheme.colorScheme.error)
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Button(onClick = { naloziArtikle() }) {
-                            Text("Poskusi znova")
-                        }
-                    }
-                }
-
-                artikli.isEmpty() -> {
-                    Text(
-                        text = "Trenutno ni aktivnih artiklov.",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-
-                else -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(kategorije) { kategorija ->
-                                FilterChip(
-                                    selected = izbranaKategorija == kategorija,
-                                    onClick = { izbranaKategorija = kategorija },
-                                    label = { Text(kategorija) }
-                                )
-                            }
-                        }
-
-                        LazyColumn(
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            items(filtriraniArtikli, key = { it.id_artikla }) { artikel ->
-                                ArtikelCard(
-                                    artikel = artikel,
-                                    onClick = { onArtikelClick(artikel.id_artikla) }
-                                )
-                            }
-                        }
-                    }
-                }
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            items(filtriraniArtikli, key = { it.id_artikla }) { artikel ->
+                ArtikelCard(
+                    artikel = artikel,
+                    onClick = { onArtikelClick(artikel.id_artikla) }
+                )
             }
         }
     }
@@ -166,7 +120,7 @@ private fun ArtikelCard(
             }
             Spacer(modifier = Modifier.width(12.dp))
             Text(
-                text = "${artikel.cena} €",
+                text = evri(artikel.cena),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary

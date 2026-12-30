@@ -9,6 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun NakupiScreen(nazaj: () -> Unit) {
     var potrebujePrijavo by remember { mutableStateOf(false) }
-    var izbraniNakup by remember { mutableStateOf<Long?>(null) }
+    var izbraniNakup by rememberSaveable { mutableStateOf<Long?>(null) }
     val id = izbraniNakup
     fun prikaziPrijavo() {
         izbraniNakup = null
@@ -35,25 +36,31 @@ fun NakupiScreen(nazaj: () -> Unit) {
         id != null -> ZaslonZNaslovom("Naročilo #$id", { izbraniNakup = null }) {
             key(id) {
                 NaloziPodatke(
-                    "Naročila ni mogoče naložiti.",
-                    { ApiClient.api.getNakup(id).nakup },
+                    privzetaNapaka = "Naročila ni mogoče naložiti.",
+                    nalozi = { ApiClient.api.getNakup(id).nakup },
                     obZavrnitvi = { prikaziPrijavo() }
                 ) { nakup -> PodrobnostiNakupa(nakup) }
             }
         }
         else -> ZaslonZNaslovom("Moji nakupi", nazaj) {
             NaloziPodatke(
-                "Nakupov ni mogoče naložiti.",
-                { ApiClient.api.getNakupi().nakupi },
+                privzetaNapaka = "Nakupov ni mogoče naložiti.",
+                nalozi = { ApiClient.api.getNakupi().nakupi },
                 obZavrnitvi = { prikaziPrijavo() }
-            ) { nakupi -> SeznamNakupov(nakupi, { izbraniNakup = it }, { prikaziPrijavo() }) }
+            ) { nakupi ->
+                SeznamNakupov(
+                    nakupi = nakupi,
+                    odpri = { izbraniNakup = it },
+                    odjavljen = { prikaziPrijavo() }
+                )
+            }
         }
     }
 }
 
 @Composable
 private fun PrijavaZaNakupe(prijavljen: () -> Unit) {
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var geslo by remember { mutableStateOf("") }
     var napaka by remember { mutableStateOf<String?>(null) }
     var cakam by remember { mutableStateOf(false) }
@@ -83,8 +90,7 @@ private fun PrijavaZaNakupe(prijavljen: () -> Unit) {
                 napaka = null
                 scope.launch {
                     try {
-                        val seja = ApiClient.api.getSeja()
-                        ApiClient.api.spremeniSejo("prijava", seja.csrf_token, email.trim(), geslo)
+                        ApiClient.spremeniSejo("prijava", email.trim(), geslo)
                         geslo = ""
                         prijavljen()
                     } catch (e: CancellationException) {
@@ -118,8 +124,7 @@ private fun SeznamNakupov(nakupi: List<Nakup>, odpri: (Long) -> Unit, odjavljen:
                     napaka = null
                     scope.launch {
                         try {
-                            val seja = ApiClient.api.getSeja()
-                            ApiClient.api.spremeniSejo("odjava", seja.csrf_token)
+                            ApiClient.spremeniSejo("odjava")
                             odjavljen()
                         } catch (e: CancellationException) {
                             throw e
@@ -171,5 +176,3 @@ private fun PodrobnostiNakupa(nakup: Nakup) {
         }
     }
 }
-
-private fun evri(cena: String) = "${cena.replace('.', ',')} €"

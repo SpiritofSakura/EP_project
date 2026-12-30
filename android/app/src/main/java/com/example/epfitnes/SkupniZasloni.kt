@@ -7,6 +7,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import retrofit2.HttpException
+
+fun evri(cena: String) = "${cena.replace('.', ',')} €"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -42,11 +45,11 @@ fun <T : Any> NaloziPodatke(
 
     LaunchedEffect(poskus) {
         try {
-            podatki = nalozi()
+            podatki = checkNotNull(nalozi())
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (e is retrofit2.HttpException && e.code() == 401 && obZavrnitvi != null) {
+            if (e is HttpException && e.code() == 401 && obZavrnitvi != null) {
                 obZavrnitvi()
             } else {
                 napaka = sporociloNapake(e, privzetaNapaka)

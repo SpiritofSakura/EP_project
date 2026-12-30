@@ -85,6 +85,8 @@
 
         zahteva?.abort();
         const trenutna = new AbortController();
+        const iskanje = document.getElementById('iskanje-artiklov');
+        const iskalniNiz = iskanje?.value;
         zahteva = trenutna;
         shranjevanje = podatki !== null;
         obvestilo.classList.remove('auth-error');
@@ -127,6 +129,10 @@
             const fokus = document.activeElement;
             const osvezeniDeli = [del];
             for (const dodatenDel of document.querySelectorAll('[data-osvezi-dodatek]')) {
+                // Med čakanjem na rezultate lahko uporabnik že piše naslednjo poizvedbo.
+                if (dodatenDel === iskanje && iskanje.value !== iskalniNiz) {
+                    continue;
+                }
                 const novDodatek = stran.getElementById(dodatenDel.id);
                 if (novDodatek) {
                     osvezeniDeli.push(dodatenDel);

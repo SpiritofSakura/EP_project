@@ -89,6 +89,9 @@ require __DIR__ . '/../../src/views/layout/header.php';
         <?php else: ?>
             <?php if ($error !== null): ?>
                 <div class="auth-error" role="alert"><?= e($error) ?></div>
+                <?php if (!empty($result['email_nepotrjen'])): ?>
+                    <p class="auth-subtitle"><a href="ponovno-poslji-potrditev.php">Pošlji novo povezavo za potrditev e-pošte</a></p>
+                <?php endif; ?>
             <?php endif; ?>
 
             <form method="post" action="prijava.php" class="auth-form">

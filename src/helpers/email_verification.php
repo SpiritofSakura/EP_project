@@ -39,6 +39,14 @@ function email_verification_issue_and_send(PDO $pdo, int $userId, string $email,
 
     $pdo->beginTransaction();
     try {
+        // Med zahtevo za pošiljanje in izdajo žetona se naslov lahko spremeni.
+        $racun = $pdo->prepare('SELECT email FROM uporabnik WHERE id_uporabnika = ? FOR UPDATE');
+        $racun->execute([$userId]);
+        $trenutniEmail = $racun->fetchColumn();
+        if (!$trenutniEmail || strcasecmp($trenutniEmail, trim($email)) !== 0) {
+            $pdo->rollBack();
+            return ['ok' => false, 'error' => 'Preverite trenutni e-poštni naslov računa.'];
+        }
         // Razveljavi morebitne prejšnje neuporabljene žetone istega uporabnika
         $invalidate = $pdo->prepare(
             'UPDATE potrditveni_zeton

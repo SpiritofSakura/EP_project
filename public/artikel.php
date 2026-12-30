@@ -345,72 +345,74 @@ require_once __DIR__ . '/../src/views/layout/header.php';
         input.value = Math.max(1, Math.min(99, value));
     }
 
-    document.querySelectorAll('[data-galerija-smer]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            const galerija = btn.closest('.product-photos');
-            if (!galerija) return;
+    // Po dodajanju v košarico se zamenja celoten prikaz artikla.
+    // Kliki in oddaje obrazcev zato delujejo tudi na novih elementih.
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-galerija-smer]');
+        if (!btn) return;
 
-            const povezave = Array.from(galerija.querySelectorAll('a[data-izberi-sliko]'));
-            if (povezave.length < 2) return;
+        const galerija = btn.closest('.product-photos');
+        if (!galerija) return;
 
-            const trenutni = povezave.findIndex(function (a) {
-                return a.getAttribute('aria-current') === 'true';
-            });
-            const smer = parseInt(btn.dataset.galerijaSmer, 10) || 1;
-            const naslednji = ((trenutni >= 0 ? trenutni : 0) + smer + povezave.length) % povezave.length;
+        const povezave = Array.from(galerija.querySelectorAll('a[data-izberi-sliko]'));
+        if (povezave.length < 2) return;
 
-            povezave[naslednji].click();
+        const trenutni = povezave.findIndex(function (a) {
+            return a.getAttribute('aria-current') === 'true';
         });
+        const smer = parseInt(btn.dataset.galerijaSmer, 10) || 1;
+        const naslednji = ((trenutni >= 0 ? trenutni : 0) + smer + povezave.length) % povezave.length;
+
+        povezave[naslednji].click();
     });
 
-    const ratingForm = document.getElementById('rating-form');
-    if (ratingForm) {
-        ratingForm.addEventListener('submit', async function (e) {
-            e.preventDefault();
+    document.addEventListener('submit', async function (e) {
+        const ratingForm = e.target;
+        if (ratingForm.id !== 'rating-form') return;
+        e.preventDefault();
 
-            const errorBox = document.getElementById('rating-error');
-            const summaryBox = document.getElementById('rating-summary');
-            if (errorBox) {
-                errorBox.hidden = true;
-                errorBox.textContent = '';
-            }
+        const errorBox = document.getElementById('rating-error');
+        const summaryBox = document.getElementById('rating-summary');
+        if (errorBox) {
+            errorBox.hidden = true;
+            errorBox.textContent = '';
+        }
 
-            try {
-                const response = await fetch(ratingForm.action, {
-                    method: 'POST',
-                    body: new FormData(ratingForm),
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
-                    }
-                });
-
-                const data = await response.json();
-                if (!response.ok || !data.ok) {
-                    if (errorBox) {
-                        errorBox.textContent = data.napaka || 'Pri shranjevanju ocene je prišlo do napake.';
-                        errorBox.hidden = false;
-                    }
-                    return;
+        try {
+            const response = await fetch(ratingForm.action, {
+                method: 'POST',
+                body: new FormData(ratingForm),
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
                 }
+            });
 
-                if (summaryBox) {
-                    if (data.stevilo_ocen > 0 && data.povprecna_ocena !== null) {
-                        summaryBox.innerHTML =
-                            '<strong>★ ' + data.povprecna_ocena + ' / 5</strong> ' +
-                            '<span>(' + data.stevilo_ocen + ' ' + data.sklon + ')</span>';
-                    } else {
-                        summaryBox.innerHTML = '<span>Ta artikel še nima ocen.</span>';
-                    }
-                }
-            } catch (err) {
+            const data = await response.json();
+            if (!response.ok || !data.ok) {
                 if (errorBox) {
-                    errorBox.textContent = 'Napaka pri povezavi s strežnikom. Poskusite znova.';
+                    errorBox.textContent = data.napaka || 'Pri shranjevanju ocene je prišlo do napake.';
                     errorBox.hidden = false;
                 }
+                return;
             }
-        });
-    }
+
+            if (summaryBox) {
+                if (data.stevilo_ocen > 0 && data.povprecna_ocena !== null) {
+                    summaryBox.innerHTML =
+                        '<strong>★ ' + data.povprecna_ocena + ' / 5</strong> ' +
+                        '<span>(' + data.stevilo_ocen + ' ' + data.sklon + ')</span>';
+                } else {
+                    summaryBox.innerHTML = '<span>Ta artikel še nima ocen.</span>';
+                }
+            }
+        } catch (err) {
+            if (errorBox) {
+                errorBox.textContent = 'Napaka pri povezavi s strežnikom. Poskusite znova.';
+                errorBox.hidden = false;
+            }
+        }
+    });
 </script>
 
 <?php require_once __DIR__ . '/../src/views/layout/footer.php'; ?>
