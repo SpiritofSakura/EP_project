@@ -1,5 +1,6 @@
 package com.example.epfitnes
 
+import com.google.gson.Gson
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
@@ -7,8 +8,10 @@ import okhttp3.OkHttpClient
 import okhttp3.ResponseBody
 import org.json.JSONObject
 import retrofit2.HttpException
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
 import retrofit2.http.Field
 import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
@@ -38,6 +41,9 @@ interface FitnessApi {
     @GET("api/seja.php")
     suspend fun getSeja(): SejaResponse
 
+    @GET("api/seja.php")
+    suspend fun getStanjeSeje(): Response<StanjeSejeResponse>
+
     @FormUrlEncoded
     @POST("api/seja.php")
     suspend fun spremeniSejo(
@@ -46,6 +52,21 @@ interface FitnessApi {
         @Field("email") email: String? = null,
         @Field("geslo") geslo: String? = null
     ): SpremembaSejeResponse
+
+    @POST("api/prijava.php")
+    suspend fun prijava(@Body zahteva: PrijavaRequest): Response<PrijavaResponse>
+
+    @POST("api/odjava.php")
+    suspend fun odjava(): Response<OdjavaResponse>
+
+    @GET("api/profil.php")
+    suspend fun getProfil(): Response<ProfilResponse>
+
+    @POST("api/profil.php")
+    suspend fun posodobiProfil(@Body zahteva: ProfilUpdateRequest): Response<ProfilUpdateResponse>
+
+    @POST("api/geslo.php")
+    suspend fun spremeniGeslo(@Body zahteva: GesloRequest): Response<GesloResponse>
 }
 
 // OkHttp shrani sejni piškotek samo v pomnilnik aplikacije.
@@ -54,9 +75,14 @@ private class SejniPiskotek : CookieJar {
 
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+        val now = System.currentTimeMillis()
         for (cookie in cookies) {
             if (cookie.name() == "PHPSESSID") {
-                piskotek = cookie
+                piskotek = if (cookie.expiresAt() <= now || cookie.value().isEmpty()) {
+                    null
+                } else {
+                    cookie
+                }
             }
         }
     }
@@ -69,12 +95,20 @@ private class SejniPiskotek : CookieJar {
         }
         return listOf(seja)
     }
+
+    @Synchronized
+    fun clear() {
+        piskotek = null
+    }
 }
 
 object ApiClient {
+    private val sejniPiskotek = SejniPiskotek()
+    private val gson = Gson()
+
     val api: FitnessApi by lazy {
         val client = OkHttpClient.Builder()
-            .cookieJar(SejniPiskotek())
+            .cookieJar(sejniPiskotek)
             .followRedirects(false)
             .build()
 
@@ -91,6 +125,21 @@ object ApiClient {
         val seja = api.getSeja()
         val odgovor = api.spremeniSejo(dejanje, seja.csrf_token, email, geslo)
         check(odgovor.ok)
+    }
+
+    fun clearSession() {
+        sejniPiskotek.clear()
+    }
+
+    fun parseError(errorJson: String?, privzeto: String): String {
+        if (errorJson.isNullOrBlank()) return privzeto
+        return try {
+            gson.fromJson(errorJson, ApiNapakaResponse::class.java)?.napaka
+                ?.takeIf { it.isNotBlank() }
+                ?: privzeto
+        } catch (_: Exception) {
+            privzeto
+        }
     }
 }
 

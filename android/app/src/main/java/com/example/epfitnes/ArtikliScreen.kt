@@ -18,13 +18,59 @@ import androidx.compose.ui.unit.dp
 fun ArtikliScreen(
     onArtikelClick: (Long) -> Unit,
     onNakupiClick: () -> Unit,
+    prijavljenUporabnik: Uporabnik?,
+    onPrijavaClick: () -> Unit,
+    onProfilClick: () -> Unit,
+    onOdjavaClick: () -> Unit,
+    odjavaVTeku: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("EP Fitnes – Katalog") },
-                actions = { TextButton(onClick = onNakupiClick) { Text("Moji nakupi") } }
+                title = {
+                    Column {
+                        Text("EP Fitnes")
+                        if (prijavljenUporabnik != null) {
+                            Text(
+                                text = "${prijavljenUporabnik.ime} ${prijavljenUporabnik.priimek}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = onNakupiClick,
+                        contentPadding = PaddingValues(horizontal = 8.dp)
+                    ) {
+                        Text("Nakupi")
+                    }
+                    if (prijavljenUporabnik == null) {
+                        TextButton(
+                            onClick = onPrijavaClick,
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text("Prijava")
+                        }
+                    } else {
+                        TextButton(
+                            onClick = onProfilClick,
+                            enabled = !odjavaVTeku,
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text("Profil")
+                        }
+                        TextButton(
+                            onClick = onOdjavaClick,
+                            enabled = !odjavaVTeku,
+                            contentPadding = PaddingValues(horizontal = 8.dp)
+                        ) {
+                            Text(if (odjavaVTeku) "..." else "Odjava")
+                        }
+                    }
+                }
             )
         },
         modifier = modifier
