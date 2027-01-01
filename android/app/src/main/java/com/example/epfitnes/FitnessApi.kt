@@ -67,6 +67,16 @@ interface FitnessApi {
 
     @POST("api/geslo.php")
     suspend fun spremeniGeslo(@Body zahteva: GesloRequest): Response<GesloResponse>
+
+    @GET("api/kosarica.php")
+    suspend fun getKosarica(): Response<KosaricaResponse>
+
+    @POST("api/kosarica.php")
+    suspend fun posodobiKosarico(@Body zahteva: KosaricaAkcijaRequest): Response<KosaricaResponse>
+
+    @POST("api/narocilo.php")
+    suspend fun oddajNarocilo(): Response<OddajaNarocilaResponse>
+
 }
 
 // OkHttp shrani sejni piškotek samo v pomnilnik aplikacije.

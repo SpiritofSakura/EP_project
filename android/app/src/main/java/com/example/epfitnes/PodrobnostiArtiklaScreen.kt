@@ -1,6 +1,7 @@
 package com.example.epfitnes
 
 import android.graphics.BitmapFactory
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -13,12 +14,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun PodrobnostiArtiklaScreen(id: Long, nazaj: () -> Unit) {
+fun PodrobnostiArtiklaScreen(
+    id: Long,
+    prijavljenUporabnik: Uporabnik?,
+    onPrijavaClick: () -> Unit,
+    onOdpriKosarico: () -> Unit,
+    onKosaricaPosodobljena: (Int) -> Unit,
+    nazaj: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var kolicina by rememberSaveable { mutableIntStateOf(1) }
+    var dodajanjeVTeku by remember { mutableStateOf(false) }
+
     ZaslonZNaslovom("Podrobnosti artikla", nazaj) {
         NaloziPodatke(
             privzetaNapaka = "Artikla ni mogoče naložiti.",
@@ -33,6 +48,91 @@ fun PodrobnostiArtiklaScreen(id: Long, nazaj: () -> Unit) {
                 Text(evri(artikel.cena), style = MaterialTheme.typography.titleLarge)
                 Galerija(artikel.slike ?: listOfNotNull(artikel.id_slike), artikel.naziv)
                 Text(artikel.opis.orEmpty(), style = MaterialTheme.typography.bodyLarge)
+
+                Spacer(Modifier.height(8.dp))
+
+                if (prijavljenUporabnik == null) {
+                    OutlinedButton(
+                        onClick = onPrijavaClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Prijavite se za dodajanje v košarico")
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { if (kolicina > 1) kolicina-- },
+                            enabled = !dodajanjeVTeku && kolicina > 1,
+                            contentPadding = PaddingValues(horizontal = 14.dp)
+                        ) {
+                            Text("-")
+                        }
+                        Text(
+                            text = kolicina.toString(),
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        OutlinedButton(
+                            onClick = { if (kolicina < 99) kolicina++ },
+                            enabled = !dodajanjeVTeku && kolicina < 99,
+                            contentPadding = PaddingValues(horizontal = 14.dp)
+                        ) {
+                            Text("+")
+                        }
+                        Button(
+                            onClick = {
+                                scope.launch {
+                                    dodajanjeVTeku = true
+                                    try {
+                                        val odgovor = ApiClient.api.posodobiKosarico(
+                                            KosaricaAkcijaRequest(
+                                                akcija = "dodaj",
+                                                id_artikla = artikel.id_artikla,
+                                                kolicina = kolicina
+                                            )
+                                        )
+                                        if (odgovor.isSuccessful) {
+                                            odgovor.body()?.let { onKosaricaPosodobljena(it.stevilo_kosov) }
+                                            Toast.makeText(
+                                                context,
+                                                "Dodano v košarico (${kolicina}×).",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        } else {
+                                            val msg = ApiClient.parseError(
+                                                odgovor.errorBody()?.string(),
+                                                "Dodajanje v košarico ni uspelo."
+                                            )
+                                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                        }
+                                    } catch (e: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            sporociloNapake(e, "Dodajanje v košarico ni uspelo."),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } finally {
+                                        dodajanjeVTeku = false
+                                    }
+                                }
+                            },
+                            enabled = !dodajanjeVTeku,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(if (dodajanjeVTeku) "Dodajam..." else "V košarico")
+                        }
+                    }
+
+                    TextButton(
+                        onClick = onOdpriKosarico,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text("Odpri košarico")
+                    }
+                }
             }
         }
     }

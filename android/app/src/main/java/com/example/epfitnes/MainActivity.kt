@@ -26,6 +26,8 @@ class MainActivity : ComponentActivity() {
                 var odprtiNakupi by rememberSaveable { mutableStateOf(false) }
                 var odprtaPrijava by rememberSaveable { mutableStateOf(false) }
                 var odprtProfil by rememberSaveable { mutableStateOf(false) }
+                var odprtaKosarica by rememberSaveable { mutableStateOf(false) }
+                var steviloVKosarici by remember { mutableIntStateOf(0) }
                 var prijavljenUporabnik by remember { mutableStateOf<Uporabnik?>(null) }
                 var odjavaVTeku by remember { mutableStateOf(false) }
 
@@ -50,17 +52,62 @@ class MainActivity : ComponentActivity() {
                     osveziSejo()
                 }
 
-                BackHandler(enabled = id != null || odprtiNakupi || odprtaPrijava || odprtProfil) {
+                LaunchedEffect(prijavljenUporabnik) {
+                    if (prijavljenUporabnik == null) {
+                        steviloVKosarici = 0
+                    } else {
+                        try {
+                            val odgovor = ApiClient.api.getKosarica()
+                            if (odgovor.isSuccessful) {
+                                steviloVKosarici = odgovor.body()?.stevilo_kosov ?: 0
+                            }
+                        } catch (_: Exception) {
+                            // Pustimo zadnje znano stanje
+                        }
+                    }
+                }
+
+                BackHandler(
+                    enabled = id != null || odprtiNakupi || odprtaPrijava || odprtProfil || odprtaKosarica
+                ) {
                     artikelId = null
                     odprtiNakupi = false
                     odprtaPrijava = false
                     odprtProfil = false
+                    odprtaKosarica = false
                 }
 
                 when {
                     id != null -> key(id) {
-                        PodrobnostiArtiklaScreen(id) { artikelId = null }
+                        PodrobnostiArtiklaScreen(
+                            id = id,
+                            prijavljenUporabnik = prijavljenUporabnik,
+                            onPrijavaClick = {
+                                artikelId = null
+                                odprtaPrijava = true
+                            },
+                            onOdpriKosarico = {
+                                artikelId = null
+                                odprtaKosarica = true
+                            },
+                            onKosaricaPosodobljena = { steviloVKosarici = it },
+                            nazaj = { artikelId = null }
+                        )
                     }
+
+                    odprtaKosarica -> KosaricaScreen(
+                        prijavljenUporabnik = prijavljenUporabnik,
+                        onPrijavaClick = {
+                            odprtaKosarica = false
+                            odprtaPrijava = true
+                        },
+                        onOdpriNakupe = {
+                            odprtaKosarica = false
+                            odprtiNakupi = true
+                        },
+                        onKosaricaPosodobljena = { steviloVKosarici = it },
+                        onNazaj = { odprtaKosarica = false }
+                    )
 
                     odprtiNakupi -> NakupiScreen {
                         odprtiNakupi = false
@@ -91,6 +138,8 @@ class MainActivity : ComponentActivity() {
                         ArtikliScreen(
                             onArtikelClick = { artikelId = it },
                             onNakupiClick = { odprtiNakupi = true },
+                            onKosaricaClick = { odprtaKosarica = true },
+                            steviloVKosarici = steviloVKosarici,
                             prijavljenUporabnik = prijavljenUporabnik,
                             onPrijavaClick = { odprtaPrijava = true },
                             onProfilClick = { odprtProfil = true },

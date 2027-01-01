@@ -1,5 +1,6 @@
 package com.example.epfitnes
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,30 +11,43 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ArtikliScreen(
     onArtikelClick: (Long) -> Unit,
     onNakupiClick: () -> Unit,
+    onKosaricaClick: () -> Unit,
+    steviloVKosarici: Int,
     prijavljenUporabnik: Uporabnik?,
     onPrijavaClick: () -> Unit,
     onProfilClick: () -> Unit,
     onOdjavaClick: () -> Unit,
     odjavaVTeku: Boolean = false,
     modifier: Modifier = Modifier
-) {
+)
+ {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Column {
-                        Text("EP Fitnes")
+                        Image(
+                            painter = painterResource(id = R.drawable.logo),
+                            contentDescription = "TMG power",
+                            modifier = Modifier
+                                .width(88.dp)
+                                .height(40.dp),
+                            contentScale = ContentScale.Crop
+                        )
                         if (prijavljenUporabnik != null) {
                             Text(
-                                text = "${prijavljenUporabnik.ime} ${prijavljenUporabnik.priimek}",
+                                text = "Pozdravljen, ${prijavljenUporabnik.ime} ${prijavljenUporabnik.priimek}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -72,6 +86,11 @@ fun ArtikliScreen(
                     }
                 }
             )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = onKosaricaClick) {
+                Text(if (steviloVKosarici > 0) "Košarica ($steviloVKosarici)" else "Košarica")
+            }
         },
         modifier = modifier
     ) { innerPadding ->
@@ -119,7 +138,7 @@ private fun SeznamArtiklov(artikli: List<Artikel>, onArtikelClick: (Long) -> Uni
         }
 
         LazyColumn(
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 84.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxSize()
         ) {
